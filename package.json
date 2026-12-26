@@ -4,9 +4,10 @@
   "private": true,
   "description": "Protocol regression tests for the SpotifyP2P Spicetify extension",
   "scripts": {
-    "test": "node test/protocol.test.js && node test/session.integration.test.js",
+    "test": "node --test test/protocol.test.js test/session.integration.test.js test/features.test.js",
     "bundle": "node bundle-peer.js",
-    "test:browser": "node --test test/quick.browser.test.js"
+    "test:browser": "node --test --test-concurrency=1 test/quick.browser.test.js test/room.browser.test.js",
+    "check:bundle": "node bundle-peer.js --check"
   },
   "engines": {
     "node": ">=18"

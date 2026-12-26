@@ -1,82 +1,262 @@
 // SpotifyP2P - Listen Together Extension
-// P2P WebRTC-based real-time sync for Spicetify
-
+// Generated from src/ by npm run bundle. Install this file alone.
 (function(root) {
     'use strict';
-
+    const isCommonJS = typeof document === 'undefined' && typeof module !== 'undefined' && module.exports;
     const EXTENSION_KEY = '__spotifyP2P';
-    const PROTOCOL_VERSION = 2;
-    const isCommonJS = typeof document === 'undefined'
-        && typeof module !== 'undefined'
-        && module.exports;
     if (!isCommonJS) root[EXTENSION_KEY]?.dispose?.();
 
-    const STUN_SERVERS = {
-        iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' }
-        ],
-        iceCandidatePoolSize: 2
-    };
-    const DRIFT_THRESHOLD = 500;
-    const HEARTBEAT_INTERVAL = 1000;
-    const DISCONNECT_GRACE_PERIOD = 5000;
-    const TOAST_DURATION = 3000;
+    const PANEL_HTML = `<aside id="spotify-p2p-panel" aria-label="SpotifyP2P" inert>
+    <header>
+        <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+            <circle fill="#1ed760" cx="14" cy="14" r="14"/>
+            <path d="M6 12v4m4-8v12m4-10v8m4-12v16m4-11v6" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <strong>SpotifyP2P</strong><span id="p2p-version" class="muted"></span>
+        <button id="p2p-close" class="icon" aria-label="Close panel">✕</button>
+    </header>
+    <div class="body">
+        <section id="p2p-home">
+            <h2>Listen together</h2>
+            <p class="hint">PeerJS Cloud connects you, then disconnects. Playback stays peer-to-peer.</p>
+            <label for="p2p-name">Display name <span class="muted"> · Optional</span></label>
+            <input id="p2p-name" type="text" maxlength="32" placeholder="Host or Guest" autocomplete="off">
+            <p class="small">Shown to your group. Saved on this device.</p>
+            <button id="p2p-quick-host" class="primary">Host Session</button>
+            <div class="or">or join</div>
+            <form id="p2p-quick-form">
+                <label for="p2p-pin">Your friend's code</label>
+                <input id="p2p-pin" type="text" inputmode="numeric" autocomplete="off" placeholder="000000" required pattern="[0-9]{6}" maxlength="6">
+                <button id="p2p-quick-join">Join Session</button>
+            </form>
+            <p id="p2p-quick-status" role="status" class="hint"></p>
+            <button id="p2p-cancel" class="danger" hidden>Cancel</button>
+            <div id="p2p-friends" hidden>
+                <h3>Saved friends</h3>
+                <p class="small">One friend hosts first. The other selects Join.</p>
+                <div id="p2p-friend-list"></div>
+            </div>
+            <details id="p2p-advanced">
+                <summary>Advanced options</summary>
+                <p class="hint">Exchange long codes without PeerJS Cloud.</p>
+                <div class="row">
+                    <button id="p2p-host-btn">Host Manually</button>
+                    <button id="p2p-join-btn">Join Manually</button>
+                </div>
+            </details>
+        </section>
+        <section id="p2p-join" hidden>
+            <h2>Join manually</h2>
+            <label for="p2p-join-offer">Host's offer</label>
+            <textarea id="p2p-join-offer" placeholder="Paste the long code here…" rows="3"></textarea>
+            <button id="p2p-join-connect" class="primary">Generate Response</button>
+            <div id="p2p-join-response" hidden>
+                <p class="hint">Send this response to the host.</p>
+                <div id="p2p-join-answer" class="long-code"></div>
+                <button id="p2p-join-copy">Copy Response</button>
+            </div>
+            <p id="p2p-join-error-text" class="hint" role="status"></p>
+            <button id="p2p-join-back" class="danger">Back</button>
+        </section>
+        <section id="p2p-host" hidden>
+            <div class="row title">
+                <h2>Your session</h2>
+                <span id="p2p-connection-label" class="status"></span>
+            </div>
+            <div id="p2p-invite-box" class="invite">
+                <div id="p2p-invite-hint" class="muted"></div>
+                <div id="p2p-invite"></div>
+                <div class="row">
+                    <span class="small">Expires in <strong id="p2p-countdown" role="timer"></strong></span>
+                    <button id="p2p-copy-pin" class="compact primary" disabled>Copy Code</button>
+                </div>
+            </div>
+            <div id="p2p-manual-host" hidden>
+                <p class="hint">Send the offer to one friend.</p>
+                <div id="p2p-host-offer" class="long-code"></div>
+                <button id="p2p-host-copy" disabled>Copy Code</button>
+                <label for="p2p-host-answer">Friend's response</label>
+                <textarea id="p2p-host-answer" placeholder="Paste the response…" rows="3"></textarea>
+                <button id="p2p-host-accept" class="primary">Accept Answer</button>
+            </div>
+            <p id="p2p-host-note" class="hint" role="status"></p>
+            <div id="p2p-host-approval" class="invite" hidden>
+                <div class="small">Wants to join</div>
+                <strong id="p2p-request-name"></strong>
+                <p class="hint" id="p2p-request-info"></p>
+                <p class="small">Approved guests can control playback and edit your manually queued tracks.</p>
+                <div class="row">
+                    <button id="p2p-host-reject">Reject</button>
+                    <button id="p2p-host-approve" class="primary">Approve Guest</button>
+                </div>
+            </div>
+            <button id="p2p-cancel-invite" class="outline" hidden>Cancel invite</button>
+            <div id="p2p-host-session">
+                <div id="p2p-host-now-playing" class="track" hidden></div>
+                <div id="p2p-host-guests"></div>
+                <div class="row">
+                    <button id="p2p-host-reconnect" class="primary">Invite a friend</button>
+                    <button id="p2p-host-sync" disabled>Sync Now</button>
+                </div>
+                <details id="p2p-more-invites">
+                    <summary>Other ways to invite</summary>
+                    <div id="p2p-saved-invites"></div>
+                    <button id="p2p-alternate"></button>
+                </details>
+            </div>
+        </section>
+        <section id="p2p-session" hidden>
+            <div class="row title">
+                <h2>Listening together</h2>
+            </div>
+            <p id="p2p-connection-label2" role="status" class="hint"></p>
+            <div id="p2p-now-playing" class="track" hidden></div>
+            <div id="p2p-peer-info"></div>
+            <p class="small" id="p2p-listeners"></p>
+            <button id="p2p-sync-btn" disabled>Sync Now</button>
+            <button id="p2p-session-reconnect" class="primary" hidden>Reconnect</button>
+        </section>
+        <section id="p2p-controls" hidden>
+            <div id="p2p-volume-row" class="row" hidden>
+                <label for="p2p-volume">My volume</label>
+                <input type="range" id="p2p-volume" min="0" max="100" step="1">
+                <span id="p2p-volume-value"></span>
+            </div>
+            <div id="p2p-queue">
+                <div class="row title">
+                    <h3>Shared queue <span class="muted" id="p2p-queue-count"></span></h3>
+                    <button class="compact" id="p2p-skip" hidden>Skip to next</button>
+                </div>
+                <p id="p2p-queue-hint" class="small"></p>
+                <form id="p2p-queue-form" class="row">
+                    <input type="text" id="p2p-queue-input" aria-label="Spotify track or episode link" placeholder="Paste a Spotify link" maxlength="2048" required>
+                    <button id="p2p-queue-add" class="compact">Add</button>
+                </form>
+                <ol id="p2p-queue-list"></ol>
+            </div>
+        </section>
+        <button id="p2p-host-leave" class="danger" hidden>End Session</button>
+        <button id="p2p-session-leave" class="danger" hidden>Leave Session</button>
+    </div>
+</aside>`;
+    const PANEL_CSS = `#spotify-p2p-panel {
+    --accent: #1ed760;
+    color-scheme: dark; font: 14px/1.4 'SpotifyMixUI', 'Circular', system-ui, sans-serif;
+    position: fixed; inset: 0 0 0 auto; width: min(382px, 100vw); color: #fff;
+    background: #121212; overflow: auto; z-index: 9999; overscroll-behavior: contain;
+    transform: translateX(102%); transition: transform .2s ease; border-left: 1px solid #303030;
+}
+#spotify-p2p-panel.open { transform: translateX(0); box-shadow: -8px 0 42px #0008; }
+#spotify-p2p-panel * { box-sizing: border-box; }
+#spotify-p2p-panel [hidden] { display: none !important; }
+#spotify-p2p-panel header, #spotify-p2p-panel .row { display: flex; align-items: center; gap: 8px; }
+#spotify-p2p-panel header {
+    position: sticky; top: 0; z-index: 1; padding: 12px 18px; font-size: 17px;
+    background: #121212; border-bottom: 1px solid #303030;
+}
+#spotify-p2p-panel .body { padding: 20px; }
+#spotify-p2p-panel h2, #spotify-p2p-panel h3 { margin: 0; font-weight: 750; color: white; }
+#spotify-p2p-panel h2 { font-size: 23px; line-height: 1.2; letter-spacing: -.7px; }
+#spotify-p2p-panel h3 { font-size: 17px; }
+#spotify-p2p-panel .title { margin-bottom: 12px; justify-content: space-between; }
+#spotify-p2p-panel .status { font-size: 12px; color: var(--accent); }
+#spotify-p2p-panel .muted, #spotify-p2p-panel .hint, #spotify-p2p-panel .small { color: #bbb; font-size: 13px; }
+#spotify-p2p-panel .hint { margin: 10px 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
+#spotify-p2p-panel .small { font-size: 12px; margin: 5px 0 10px; }
+#spotify-p2p-panel p:empty { display: none; }
+#spotify-p2p-panel label { font-weight: 650; font-size: 13px; display: block; }
+#spotify-p2p-panel input:not([type=range]), #spotify-p2p-panel textarea, #spotify-p2p-panel .long-code {
+    width: 100%; min-width: 0; padding: 11px 12px; margin: 6px 0; display: block;
+    color: white; background: #1a1a1a; border: 1px solid #555; border-radius: 7px;
+    font: inherit; user-select: text; resize: vertical;
+}
+#spotify-p2p-panel input::placeholder, #spotify-p2p-panel textarea::placeholder { color: #999; }
+#spotify-p2p-panel .long-code { white-space: nowrap; overflow: auto; user-select: all; }
+#spotify-p2p-panel input#p2p-pin, #spotify-p2p-panel #p2p-invite {
+    text-align: center; font: bold 28px/1.25 ui-monospace, monospace;
+    letter-spacing: 6px; padding-left: 16px; font-variant-numeric: tabular-nums;
+}
+#spotify-p2p-panel #p2p-invite { font-size: 36px; margin: 12px 0; user-select: all; }
+#spotify-p2p-panel #p2p-invite.saved-name { font: bold 20px system-ui; letter-spacing: 0; padding: 0; }
+#spotify-p2p-panel .invite {
+    background: linear-gradient(160deg, #203d2a, #1c2320); padding: 16px;
+    border: 1px solid #345e40; border-radius: 12px; text-align: center; overflow-wrap: anywhere;
+}
+#spotify-p2p-panel .invite .row { justify-content: space-between; }
+#spotify-p2p-panel .invite .row span { margin: 0; }
+#spotify-p2p-panel #p2p-countdown { color: white; font-variant-numeric: tabular-nums; }
+#spotify-p2p-panel #p2p-request-name { font-size: 20px; }
+#spotify-p2p-panel button {
+    display: block; border: 0; width: 100%; margin: 6px 0; padding: 12px 10px;
+    background: #303030; color: white; border-radius: 30px; cursor: pointer;
+    line-height: 1.3; font-family: inherit; font-size: 13px; font-weight: 700;
+}
+#spotify-p2p-panel .row button { flex: 1; min-width: 0; }
+#spotify-p2p-panel button.primary { background: var(--accent); color: #080808; }
+#spotify-p2p-panel button.danger { color: #ff9696; border: 1px solid #774040; background: transparent; margin-top: 20px; }
+#spotify-p2p-panel button.outline { color: #ddd; border: 1px solid #606060; background: transparent; margin-top: 12px; }
+#spotify-p2p-panel button:hover:not(:disabled) { filter: brightness(1.2); box-shadow: inset 0 0 0 1px #ffffff45; }
+#spotify-p2p-panel button:disabled { opacity: .45; cursor: default; }
+#spotify-p2p-panel button.compact { width: auto; flex: none; padding: 8px 14px; font-size: 12px; }
+#spotify-p2p-panel button.icon { width: 30px; height: 30px; flex: none; padding: 0; margin: 0; font-size: 16px; }
+#spotify-p2p-panel #p2p-close { margin-left: auto; }
+#spotify-p2p-panel :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#spotify-p2p-panel .or { color: #bbb; display: flex; align-items: center; gap: 12px; font-size: 12px; margin: 18px 0; }
+#spotify-p2p-panel .or::before, #spotify-p2p-panel .or::after { flex: 1; content: ''; height: 1px; background: #383838; }
+#spotify-p2p-panel details, #p2p-friends, #p2p-controls { margin-top: 16px; padding-top: 14px; border-top: 1px solid #333; }
+#spotify-p2p-panel summary { font-size: 13px; color: #ddd; cursor: pointer; font-weight: 600; }
+#spotify-p2p-panel .peer, #spotify-p2p-panel .track {
+    border-radius: 9px; background: #212121; padding: 12px; margin: 8px 0; overflow-wrap: anywhere;
+}
+#spotify-p2p-panel .peer .small { margin: 4px 0; }
+#spotify-p2p-panel .peer .row { flex-wrap: wrap; }
+#spotify-p2p-panel .peer button { margin: 2px 0; }
+#spotify-p2p-panel .quality { font-size: 12px; color: #c2c2c2; font-variant-numeric: tabular-nums; }
+#spotify-p2p-panel .quality[data-level=ok] { color: #70ea99; }
+#spotify-p2p-panel .quality[data-level=warn] { color: #ffcc70; }
+#spotify-p2p-panel .track { border-left: 3px solid var(--accent); }
+#spotify-p2p-panel .item { flex: 1; min-width: 0; }
+#spotify-p2p-panel .item > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; display: block; }
+#spotify-p2p-panel .friend { margin-top: 10px; }
+#spotify-p2p-panel .friend strong { flex: 1; overflow-wrap: anywhere; min-width: 0; }
+#p2p-volume-row { padding: 0 0 14px; border-bottom: 1px solid #333; margin-bottom: 16px; }
+#p2p-volume { flex: 1; accent-color: #1ed760; width: auto; min-width: 0; }
+#p2p-volume-value { color: #ddd; font-size: 12px; min-width: 34px; text-align: right; }
+#p2p-queue-list { list-style: none; margin: 0; padding: 0; }
+#p2p-queue-list li { border-bottom: 1px solid #303030; padding: 10px 0; }
+#p2p-toast {
+    position: fixed; right: 22px; bottom: 98px; z-index: 10100; pointer-events: none;
+    background: #282828; border-left: 4px solid #1ed760; color: white; font: 14px/1.4 system-ui;
+    padding: 13px 18px; border-radius: 6px; max-width: min(325px, 90vw); overflow-wrap: anywhere;
+    box-shadow: 0 4px 16px #0006;
+}
+#p2p-toast.warning { border-left-color: #ffbb55; }
+@media (prefers-reduced-motion: reduce) { #spotify-p2p-panel { transition: none; } }
+#p2p-host-guests { max-height: min(320px, 44vh); overflow-y: auto; }
+#p2p-queue-list { max-height: 36vh; overflow-y: auto; }
+#p2p-listeners { overflow-wrap: anywhere; }
+#spotify-p2p-panel #p2p-queue .title { margin: 0; }
+#spotify-p2p-panel #p2p-queue-count { margin-left: 4px; font-weight: normal; }
+@media (min-width: 740px) { #p2p-toast.beside { right: 398px; } }
+#spotify-p2p-panel #p2p-version { font-size: 11px; color: #aaa; }
+#spotify-p2p-panel .row.friend { flex-wrap: wrap; }
+#spotify-p2p-panel .row.friend strong { min-width: 65px; }`;
+
+    // src/protocol.js
+    const PROTOCOL_VERSION = 3;
     const MAX_SIGNAL_LENGTH = 250000;
     const MAX_DATA_MESSAGE_LENGTH = 32768;
     const MAX_TRACK_POSITION = 24 * 60 * 60 * 1000;
     const MAX_PROFILE_NAME_LENGTH = 80;
     const MAX_METADATA_LENGTH = 500;
-    const CONTROL_COOLDOWN = 150;
-    const HOST_CONTROL_SYNC_DELAY = 100;
-    const CONNECTION_NOTICE_DELAY = 30000;
-    const APPROVAL_NOTICE_DELAY = 45000;
-    const PLAYBACK_RETRY_DELAY = 30000;
-    const REMOTE_TRACK_EVENT_SUPPRESSION = 1000;
-    const REMOTE_CONTROL_EVENT_SUPPRESSION = 500;
-    const LOCAL_TRACK_EVENT_SUPPRESSION = 500;
+    const MAX_QUEUE = 40;
+    const MAX_GUESTS = 6;
     const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
-    const CONTROL_PAYLOAD_NORMALIZERS = Object.freeze({
-        play: () => ({}),
-        pause: () => ({}),
-        next: () => ({}),
-        prev: () => ({}),
-        seek: (data) => isFinitePosition(data.pos) ? { pos: data.pos } : null,
-        'play-uri': (data) => isPlayableSpotifyUri(data.uri) ? { uri: data.uri } : null
-    });
-
-    let PeerClass;
-    let quickPeer = null;
-    const INVITE_TTL = 5 * 60 * 1000;
-    const QUICK_PREFIX = 'spotify-p2p-v' + PROTOCOL_VERSION + '-';
-    let isHost = false;
-    let isGuest = false;
-    let hostPC = null;
-    let guestPC = null;
-    let dataChannel = null;
-    let remoteProfile = null;
-    let guestApproved = false;
-    let hostApproved = false;
-    let heartbeatInterval = null;
-    let topbarButton = null;
-    let disconnectTimer = null;
-    let applyingState = false;
-    let pendingState = null;
-    let guestProgressSample = null;
-    let suppressGuestPlaybackUntil = 0;
-    const sessionTracker = createSessionTracker();
-    const noticeTimers = createTimerRegistry();
-    const pendingHostControls = new Set();
-    let lastRemoteControlAt = 0;
-    let activeSessionId = null;
-    let blockedPlaybackUri = null;
-    let blockedPlaybackUntil = 0;
-
-    // ── Helpers ──
-
-    function getProfile() {
-        return { name: isHost ? 'Host' : 'Guest', image: null };
-    }
+    const validId = id => typeof id === 'string' && SESSION_ID_PATTERN.test(id);
+    const validIndex = n => Number.isInteger(n) && n >= 0 && n < MAX_QUEUE;
+    const validCounter = n => Number.isSafeInteger(n) && n >= 0;
+    const validLatency = n => n === null || (Number.isFinite(n) && n >= 0 && n <= 60000);
+    const validDrift = n => n === null || (Number.isFinite(n) && Math.abs(n) <= MAX_TRACK_POSITION);
 
     function createSessionTracker() {
         let current = 0;
@@ -153,7 +333,7 @@
     function parseSignalEnvelope(value, expectedType, expectedSessionId = null) {
         assertProtocol(isRecord(value), 'invalid-signal', 'Invalid signaling envelope');
         assertProtocol(value.protocol === PROTOCOL_VERSION, 'version-mismatch', 'Incompatible SpotifyP2P protocol');
-        assertProtocol(SESSION_ID_PATTERN.test(value.sessionId), 'invalid-session', 'Invalid session identifier');
+        assertProtocol(validId(value.sessionId), 'invalid-session', 'Invalid session identifier');
         assertProtocol(expectedSessionId === null || value.sessionId === expectedSessionId,
             'stale-session', 'This response belongs to another session');
         assertProtocol(isRecord(value.description)
@@ -246,7 +426,7 @@
     }
 
     function isPlayableSpotifyUri(value) {
-        return typeof value === 'string' && /^spotify:(track|episode):[^\s]{1,500}$/.test(value);
+        return typeof value === 'string' && /^spotify:(track|episode):[A-Za-z0-9]{1,64}$/.test(value);
     }
 
     function isRecord(value) {
@@ -274,702 +454,1050 @@
         } : null;
     }
 
+    function cleanName(name, fallback = 'Unknown') {
+        if (typeof name !== 'string') return fallback;
+        return name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, MAX_PROFILE_NAME_LENGTH) || fallback;
+    }
+
+    function normalizeProfile(profile) {
+        return {
+            name: cleanName(profile?.name),
+            image: typeof profile?.image === 'string' && profile.image.length <= MAX_METADATA_LENGTH
+                ? profile.image : null
+        };
+    }
+
     function validateControlMessage(data) {
         if (!isRecord(data)) return null;
-        const payload = CONTROL_PAYLOAD_NORMALIZERS[data.action]?.(data);
-        return payload ? { type: 'control', action: data.action, ...payload } : null;
+        const { action, pos, uri } = data;
+        const base = { type: 'control', action };
+        switch (action) {
+            case 'play': case 'pause': case 'next': case 'prev': return base;
+            case 'seek': return isFinitePosition(pos) ? { ...base, pos } : null;
+            case 'play-uri': return isPlayableSpotifyUri(uri) ? { ...base, uri } : null;
+            default: return null;
+        }
     }
 
-    const PEER_MESSAGE_VALIDATORS = Object.freeze({
-        host: Object.freeze({
-            profile: (data) => ({ type: 'profile', profile: normalizeProfile(data.profile) }),
-            control: validateControlMessage,
-            'request-sync': () => ({ type: 'request-sync' })
-        }),
-        guest: Object.freeze({
-            sync: (data) => {
-                const state = validateSyncState(data.state);
-                return state ? { type: 'sync', state } : null;
-            },
-            profile: (data) => ({ type: 'profile', profile: normalizeProfile(data.profile) }),
-            approved: () => ({ type: 'approved' })
-        })
-    });
+    function validQueueUri(uri) {
+        return typeof uri === 'string' && /^spotify:(track|episode):[A-Za-z0-9]{22}$/.test(uri);
+    }
 
+    function validateQueueEdit(data) {
+        const { action, uri, revision, index, direction } = data;
+        if (action === 'add' && validQueueUri(uri)) return { type: 'edit', action, uri };
+        if (action === 'move' && validCounter(revision) && validIndex(index)
+            && (direction === 1 || direction === -1) && validIndex(index + direction)) {
+            return { type: 'edit', action, revision, index, direction };
+        }
+        return null;
+    }
+
+    function validateQueueSnapshot(data) {
+        const { items, revision, canAdd, canMove, more } = data;
+        if (!Array.isArray(items) || items.length > MAX_QUEUE || !validCounter(revision)
+            || ![canAdd, canMove, more].every(v => typeof v === 'boolean')) return null;
+        const list = [];
+        for (const item of items) {
+            if (!isRecord(item) || !validQueueUri(item.uri)
+                || ![item.name, item.artist].every(v => typeof v === 'string' && v.length <= 100)) return null;
+            list.push({ uri: item.uri, name: item.name, artist: item.artist });
+        }
+        return { type: 'queue', revision, canAdd, canMove, more, items: list };
+    }
+
+    // A link has its own session ID, even when several guests share a host.
+    // Reject unknown message types and never forward arbitrary player methods.
     function validatePeerMessage(data, recipient, sessionId) {
-        const envelopeIsValid = isRecord(data)
-            && data.protocol === PROTOCOL_VERSION
-            && data.sessionId === sessionId
-            && SESSION_ID_PATTERN.test(data.sessionId)
-            && typeof data.type === 'string';
-        if (!envelopeIsValid) return null;
-        return PEER_MESSAGE_VALIDATORS[recipient]?.[data.type]?.(data) ?? null;
-    }
-
-    function getPlayerState() {
-        const p = Spicetify.Player;
-        if (!p) return null;
-        const track = p.data?.item;
-        if (track?.uri?.startsWith('spotify:local:')) return null;
-        return {
-            playing: p.isPlaying(),
-            pos: p.getProgress(),
-            uri: track?.uri || null,
-            name: track?.name || null,
-            artist: track?.artists?.map(a => a.name).join(', ') || null,
-            image: track?.album?.uri || null,
-            ts: Date.now()
-        };
-    }
-
-    function suppressGuestPlaybackEvents(duration) {
-        suppressGuestPlaybackUntil = Math.max(
-            suppressGuestPlaybackUntil,
-            performance.now() + duration
-        );
-    }
-
-    async function applyState(state) {
-        if (!state) return;
-        if (applyingState) {
-            pendingState = state;
-            return;
+        if (!isRecord(data) || data.protocol !== PROTOCOL_VERSION || !validId(sessionId)
+            || data.sessionId !== sessionId || !['host', 'guest'].includes(recipient)) return null;
+        const { type, nonce, proof, seq, rtt, drift, key } = data;
+        switch (type) {
+            case 'profile': return isRecord(data.profile) ? { type, profile: normalizeProfile(data.profile) } : null;
+            case 'challenge': return validId(nonce) ? { type, nonce } : null;
+            case 'proof': return typeof proof === 'string' && /^[A-Za-z0-9_-]{43}$/.test(proof) ? { type, proof } : null;
+            case 'save-request': return validId(key) ? { type, key } : null;
+            case 'save-accept': case 'save-decline': return { type };
         }
-        applyingState = true;
-        const activeVersion = sessionTracker.value();
-        try {
-            const p = Spicetify.Player;
-            if (!p) return;
-
-            if (state.uri === blockedPlaybackUri && Date.now() < blockedPlaybackUntil) return;
-            if (state.uri && p.data?.item?.uri !== state.uri) {
-                suppressGuestPlaybackEvents(REMOTE_TRACK_EVENT_SUPPRESSION);
-                await p.playUri(state.uri);
-                blockedPlaybackUri = null;
-                blockedPlaybackUntil = 0;
-                await new Promise((resolve) => setTimeout(resolve, 300));
+        if (recipient === 'host') {
+            switch (type) {
+                case 'request-sync': return { type };
+                case 'edit': return validateQueueEdit(data);
+                case 'control': return validateControlMessage(data);
+                case 'ping': return validCounter(seq) && validLatency(rtt) && validDrift(drift)
+                    ? { type, seq, rtt, drift } : null;
             }
-
-            if (!sessionTracker.isCurrent(activeVersion) || !isGuest || !hostApproved) return;
-
-            // Do not compare wall-clock timestamps across peers: clocks may be
-            // seconds apart, which is worse than the small direct-channel delay.
-            const targetPosition = state.pos;
-            if (Math.abs(p.getProgress() - targetPosition) > DRIFT_THRESHOLD) {
-                suppressGuestPlaybackEvents(REMOTE_CONTROL_EVENT_SUPPRESSION);
-                p.seek(targetPosition);
-            }
-
-            if (state.playing !== p.isPlaying()) {
-                suppressGuestPlaybackEvents(REMOTE_CONTROL_EVENT_SUPPRESSION);
-                p[state.playing ? 'play' : 'pause']();
-            }
-
-            updateNowPlaying(state);
-        } catch (error) {
-            console.error('SpotifyP2P: Failed to apply playback state', error);
-            blockedPlaybackUri = state.uri || blockedPlaybackUri;
-            blockedPlaybackUntil = Date.now() + PLAYBACK_RETRY_DELAY;
-            showToast('The host track may be unavailable on this Spotify account', 'error');
-        } finally {
-            applyingState = false;
-            if (pendingState) {
-                const nextState = pendingState;
-                pendingState = null;
-                applyState(nextState);
-            }
-        }
-    }
-
-    function sendData(data) {
-        if (dataChannel?.readyState === 'open' && activeSessionId) {
-            dataChannel.send(JSON.stringify(createPeerMessage(data, activeSessionId)));
-        }
-    }
-
-    function broadcastState() {
-        const state = getPlayerState();
-        if (state) {
-            sendData({ type: 'sync', state });
-            if (isHost) updateNowPlaying(state, 'p2p-host-now-playing');
-        }
-    }
-
-    function startHeartbeat() {
-        stopHeartbeat();
-        heartbeatInterval = setInterval(() => {
-            if (isHost && guestApproved && pendingHostControls.size === 0) broadcastState();
-        }, HEARTBEAT_INTERVAL);
-    }
-
-    function stopHeartbeat() {
-        if (heartbeatInterval) {
-            clearInterval(heartbeatInterval);
-            heartbeatInterval = null;
-        }
-    }
-
-    // ── Toast Notifications ──
-
-    function showToast(message, type = 'info') {
-        const existing = document.getElementById('p2p-toast');
-        if (existing) existing.remove();
-
-        const toast = document.createElement('div');
-        toast.id = 'p2p-toast';
-        toast.className = `p2p-toast p2p-toast-${type}`;
-        toast.textContent = message;
-        document.body.appendChild(toast);
-
-        requestAnimationFrame(() => toast.classList.add('p2p-toast-show'));
-        setTimeout(() => {
-            toast.classList.remove('p2p-toast-show');
-            setTimeout(() => toast.remove(), 300);
-        }, TOAST_DURATION);
-    }
-
-    // ── Connection State ──
-
-    function setConnectionState(state) {
-        const el = document.getElementById('p2p-connection-dot');
-        const label = document.getElementById('p2p-connection-label');
-        if (!el || !label) return;
-
-        el.className = 'p2p-dot';
-        switch (state) {
-            case 'connected':
-                el.classList.add('p2p-dot-connected');
-                label.textContent = 'Connected';
-                break;
-            case 'connecting':
-                el.classList.add('p2p-dot-connecting');
-                label.textContent = 'Connecting...';
-                break;
-            case 'reconnecting':
-                el.classList.add('p2p-dot-connecting');
-                label.textContent = 'Reconnecting...';
-                break;
-            case 'disconnected':
-                el.classList.add('p2p-dot-disconnected');
-                label.textContent = 'Disconnected';
-                break;
-        }
-    }
-
-    // ── Now Playing ──
-
-    function updateNowPlaying(state, elementId = 'p2p-now-playing') {
-        const el = document.getElementById(elementId);
-        if (!el || !state) return;
-
-        if (state.name) {
-            el.innerHTML = `
-                <div class="p2p-track">
-                    <div class="p2p-track-info">
-                        <div class="p2p-track-name">${escapeHtml(state.name)}</div>
-                        <div class="p2p-track-artist">${escapeHtml(state.artist || 'Unknown')}</div>
-                    </div>
-                </div>
-            `;
-            el.classList.remove('hidden');
         } else {
-            el.classList.add('hidden');
+            switch (type) {
+                case 'approved': return { type };
+                case 'pong': return validCounter(seq) ? { type, seq } : null;
+                case 'sync': {
+                    const state = validateSyncState(data.state);
+                    return state ? { type, state, ...(data.immediate === true ? { immediate: true } : {}) } : null;
+                }
+                case 'queue': return validateQueueSnapshot(data);
+                case 'queue-error': return ['stale', 'unavailable', 'busy', 'ambiguous'].includes(data.reason)
+                    ? { type, reason: data.reason } : null;
+                case 'listeners': return Array.isArray(data.names) && data.names.length <= MAX_GUESTS
+                    && data.names.every(n => typeof n === 'string') ? { type, names: data.names.map(n => cleanName(n)) } : null;
+            }
+        }
+        return null;
+    }
+
+    // src/friends.js
+    // Pairing is opt-in on both devices. No Spotify identity, audio, IP, invite
+    // history or queue is stored. Saved names are local labels, never credentials.
+    const SETTINGS_KEY = 'spotify-p2p:preferences:v1';
+    const MAX_FRIENDS = 32;
+    let prefs;
+
+    function readPrefs() {
+        const result = { name: '', friends: [] };
+        try {
+            const saved = JSON.parse(root.localStorage.getItem(SETTINGS_KEY));
+            result.name = cleanName(saved?.name, '').slice(0, 32);
+            if (Array.isArray(saved?.friends)) {
+                for (const contact of saved.friends) {
+                    if (result.friends.length >= MAX_FRIENDS) break;
+                    if (validId(contact?.key) && !result.friends.some(f => f.key === contact.key)) {
+                        result.friends.push({ name: cleanName(contact.name, 'Friend'), key: contact.key });
+                    }
+                }
+            }
+        } catch { /* Pairing with a fresh code still works without storage. */ }
+        return result;
+    }
+
+    function persistPrefs() {
+        try {
+            root.localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs));
+            return true;
+        } catch {
+            toast('Local storage is unavailable. Changes could not be saved.', 'warning');
+            return false;
         }
     }
 
-    function escapeHtml(str) {
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
+    function remember(link, key) {
+        if (prefs.friends.length >= MAX_FRIENDS || prefs.friends.some(f => f.key === key)) {
+            toast('Unable to save. Check your saved friends list.', 'warning');
+            return false;
+        }
+        const contact = { name: link.profile.name, key };
+        prefs.friends.push(contact);
+        if (!persistPrefs()) {
+            prefs.friends.pop();
+            return false;
+        }
+        link.friend = contact;
+        toast('Saved ' + contact.name);
+        return true;
     }
 
-    // ── Styles ──
-
-    function loadStyles() {
-        document.getElementById('spotify-p2p-styles')?.remove();
-        const style = document.createElement('style');
-        style.id = 'spotify-p2p-styles';
-        style.textContent = `
-            #spotify-p2p-container {
-                position: fixed; top: 0; right: 0; z-index: 9999;
-                font-family: 'Circular', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            }
-
-            #spotify-p2p-container svg { display: block; }
-
-            #spotify-p2p-panel {
-                position: fixed; top: 0; right: 0;
-                width: 360px; height: 100vh;
-                background: #121212; color: white;
-                padding: 0; box-sizing: border-box;
-                overflow-y: auto;
-                box-shadow: -4px 0 20px rgba(0,0,0,0.5);
-                transform: translateX(100%);
-                transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            }
-            #spotify-p2p-panel.open { transform: translateX(0); }
-
-            .p2p-panel-inner { padding: 20px; }
-
-            .p2p-header {
-                display: flex; justify-content: space-between; align-items: center;
-                padding: 16px 20px; border-bottom: 1px solid #282828;
-            }
-            .p2p-title { font-size: 18px; font-weight: bold; }
-
-            .p2p-btn-icon {
-                background: none; border: none; color: #b3b3b3;
-                font-size: 20px; cursor: pointer; padding: 4px 8px;
-                border-radius: 50%; transition: color 0.2s, background 0.2s;
-            }
-            .p2p-btn-icon:hover { color: white; background: rgba(255,255,255,0.1); }
-
-            .p2p-subtitle {
-                font-size: 13px; color: #b3b3b3;
-                margin-bottom: 12px; text-align: center;
-                text-transform: uppercase; letter-spacing: 1px;
-            }
-
-            .p2p-btn {
-                display: block; width: 100%;
-                padding: 14px 24px; margin: 8px 0;
-                border: none; border-radius: 500px;
-                background: #282828; color: white;
-                font-size: 14px; font-weight: bold;
-                cursor: pointer; text-align: center;
-                transition: background 0.2s, transform 0.1s;
-            }
-            .p2p-btn:hover { background: #3e3e3e; }
-            .p2p-btn:active { transform: scale(0.98); }
-            .p2p-btn.primary { background: #1DB954; color: #000; }
-            .p2p-btn.primary:hover { background: #1ed760; }
-            .p2p-btn.danger { background: transparent; border: 1px solid #e74c3c; color: #e74c3c; }
-            .p2p-btn.danger:hover { background: #e74c3c; color: white; }
-            .p2p-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-            .p2p-code {
-                font-size: 14px; font-weight: 500; text-align: center;
-                padding: 16px; background: #1a1a1a; border: 1px solid #333;
-                border-radius: 8px; margin-bottom: 12px;
-                font-family: monospace; white-space: nowrap;
-                line-height: 1.6; color: #e0e0e0;
-                overflow-x: auto; overflow-y: hidden; user-select: all; cursor: text;
-            }
-
-            .p2p-status { text-align: center; font-size: 13px; margin: 12px 0; }
-            .p2p-status.ok { color: #1DB954; }
-            .p2p-status.error { color: #e74c3c; }
-            .p2p-status.waiting { color: #f39c12; }
-
-            .p2p-input {
-                display: block; width: 100%;
-                padding: 12px 14px; margin: 8px 0;
-                border: 2px solid #333; border-radius: 8px;
-                background: #1a1a1a; color: white;
-                font-size: 13px; font-family: monospace;
-                box-sizing: border-box; resize: vertical;
-                min-height: 80px; transition: border-color 0.2s;
-            }
-            #p2p-pin, #p2p-invite {
-                font: bold 28px monospace; letter-spacing: 6px; text-align: center;
-                min-height: 0; user-select: all;
-            }
-            #p2p-home summary { cursor: pointer; color: #b3b3b3; text-align: center; }
-            .p2p-input:focus { outline: none; border-color: #1DB954; }
-            .p2p-input::placeholder { color: #555; }
-            .p2p-input.error { border-color: #e74c3c; }
-
-            .p2p-peer {
-                display: flex; align-items: center; gap: 12px;
-                padding: 10px 12px; background: #1a1a1a;
-                border-radius: 8px; margin-bottom: 6px;
-                border: 1px solid #282828;
-            }
-            .p2p-avatar {
-                width: 36px; height: 36px; border-radius: 50%;
-                object-fit: cover; background: #404040; flex-shrink: 0;
-            }
-            .p2p-peer-name { font-size: 14px; font-weight: 500; }
-
-            .p2p-divider { border: none; border-top: 1px solid #282828; margin: 16px 0; }
-
-            .p2p-track {
-                display: flex; align-items: center; gap: 12px;
-                padding: 12px; background: #1a1a1a;
-                border-radius: 8px; margin-bottom: 8px;
-                border: 1px solid #1DB954;
-            }
-            .p2p-track-info { flex: 1; min-width: 0; }
-            .p2p-track-name {
-                font-size: 14px; font-weight: 600; color: white;
-                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            }
-            .p2p-track-artist {
-                font-size: 12px; color: #b3b3b3;
-                white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            }
-
-            .p2p-step {
-                display: flex; align-items: center; gap: 10px;
-                margin-bottom: 16px;
-            }
-            .p2p-step-num {
-                width: 28px; height: 28px; border-radius: 50%;
-                background: #1DB954; color: #000; font-weight: bold;
-                display: flex; align-items: center; justify-content: center;
-                font-size: 13px; flex-shrink: 0;
-            }
-            .p2p-step-text { font-size: 14px; color: #e0e0e0; }
-
-            .p2p-connection {
-                display: flex; align-items: center; gap: 8px;
-                justify-content: center; margin: 8px 0 16px;
-            }
-            .p2p-dot {
-                width: 8px; height: 8px; border-radius: 50%;
-                transition: background 0.3s;
-            }
-            .p2p-dot-connected { background: #1DB954; }
-            .p2p-dot-connecting { background: #f39c12; animation: p2p-blink 1s infinite; }
-            .p2p-dot-disconnected { background: #666; }
-            @keyframes p2p-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-            .p2p-connection-label { font-size: 12px; color: #b3b3b3; }
-
-            .hidden { display: none !important; }
-
-            .p2p-toast {
-                position: fixed; bottom: 90px; right: 24px;
-                padding: 12px 20px; border-radius: 8px;
-                background: #282828; color: white;
-                font-size: 13px; font-weight: 500;
-                box-shadow: 0 4px 16px rgba(0,0,0,0.4);
-                transform: translateY(10px); opacity: 0;
-                transition: transform 0.3s, opacity 0.3s;
-                z-index: 10000; max-width: 300px;
-                border-left: 3px solid #1DB954;
-            }
-            .p2p-toast-show { transform: translateY(0); opacity: 1; }
-            .p2p-toast-error { border-left-color: #e74c3c; }
-            .p2p-toast-warning { border-left-color: #f39c12; }
-        `;
-        document.head.appendChild(style);
+    function forget(contact) {
+        const before = prefs.friends;
+        prefs.friends = before.filter(item => item !== contact);
+        if (!persistPrefs()) prefs.friends = before;
+        renderFriends();
     }
 
-    // ── UI ──
+    function requestSave(link) {
+        if (!ready(link) || link.friend || link.incomingKey || link.outgoingKey) return;
+        if (prefs.friends.length >= MAX_FRIENDS) return toast('Your saved friends list is full.', 'warning');
+        const key = createSessionId();
+        if (send(link, { type: 'save-request', key })) {
+            link.outgoingKey = key;
+            renderRoom();
+        }
+    }
 
-    function createUI() {
-        document.getElementById('spotify-p2p-container')?.remove();
-        const c = document.createElement('div');
-        c.id = 'spotify-p2p-container';
-        c.innerHTML = `
-            <div id="spotify-p2p-panel">
-                <div class="p2p-header">
-                    <span class="p2p-title">SpotifyP2P</span>
-                    <button id="p2p-close" class="p2p-btn-icon">✕</button>
-                </div>
-                <div class="p2p-panel-inner">
-                    <div id="p2p-home">
-                        <p class="p2p-subtitle">Listen together with friends</p>
-                        <p class="p2p-status">PeerJS Cloud helps you connect, then disconnects. Playback stays peer-to-peer.</p>
-                        <button id="p2p-quick-host" class="p2p-btn primary">Host Session</button>
-                        <hr class="p2p-divider">
-                        <form id="p2p-quick-form">
-                            <label for="p2p-pin">Enter your friend's 6-digit code</label>
-                            <input id="p2p-pin" class="p2p-input" type="text" inputmode="numeric" autocomplete="off" placeholder="000000" required pattern="[0-9]{6}" maxlength="6">
-                            <button id="p2p-quick-join" class="p2p-btn">Join Session</button>
-                        </form>
-                        <p id="p2p-quick-status" class="p2p-status" role="status"></p>
-                        <button id="p2p-cancel" class="p2p-btn danger hidden">Cancel</button>
-                        <details id="p2p-advanced">
-                            <summary>Advanced options</summary>
-                            <p class="p2p-status">Exchange long codes without PeerJS Cloud</p>
-                            <button id="p2p-host-btn" class="p2p-btn">Host Manually</button>
-                            <button id="p2p-join-btn" class="p2p-btn">Join Manually</button>
-                        </details>
-                    </div>
+    function respondToSave(link, accept) {
+        if (!ready(link) || !link.incomingKey) return;
+        const ok = accept && remember(link, link.incomingKey);
+        link.incomingKey = null;
+        send(link, { type: ok ? 'save-accept' : 'save-decline' });
+        renderRoom();
+    }
 
-                    <div id="p2p-host" class="hidden">
-                        <div id="p2p-connection" class="p2p-connection">
-                            <div id="p2p-connection-dot" class="p2p-dot p2p-dot-connecting"></div>
-                            <span id="p2p-connection-label" class="p2p-connection-label">Waiting for guest...</span>
-                        </div>
+    function friendMessage(link, message) {
+        if (link.friend) return;
+        if (message.type === 'save-request') {
+            if (!root.crypto?.subtle || prefs.friends.length >= MAX_FRIENDS) {
+                send(link, { type: 'save-decline' });
+                return;
+            }
+            if (link.incomingKey) return;
+            // If requests crossed, both already chose Save. Use the host's key.
+            if (link.outgoingKey && room.host) return;
+            link.incomingKey = message.key;
+            if (link.outgoingKey) {
+                link.outgoingKey = null;
+                respondToSave(link, true);
+                return;
+            }
+            toast(link.profile.name + ' wants to save this pairing.');
+        } else if (link.outgoingKey) {
+            if (message.type === 'save-accept') remember(link, link.outgoingKey);
+            else toast('Pairing was not saved.');
+            link.outgoingKey = null;
+        }
+        renderRoom();
+    }
 
-                        <div id="p2p-invite-box" class="hidden">
-                            <p class="p2p-status">Share this code with one friend. It expires in 5 minutes.</p>
-                            <div id="p2p-invite" class="p2p-code"></div>
-                            <button id="p2p-copy-pin" class="p2p-btn" disabled>Copy Code</button>
-                        </div>
-                        <div id="p2p-manual-host">
-                            <div class="p2p-step">
-                                <div class="p2p-step-num">1</div>
-                                <div class="p2p-step-text">Copy this code and send it to your friend</div>
-                            </div>
-                            <div id="p2p-host-offer" class="p2p-code">Generating...</div>
-                            <button id="p2p-host-copy" class="p2p-btn" disabled>Copy Code</button>
+    // Only an opaque PeerJS ID derived from the saved key goes to signaling.
+    // Prove possession independently in both directions on the direct channel
+    // before exchanging names. The host must still approve each new connection.
+    async function pairingKey(secret) {
+        return crypto.subtle.importKey('raw', base64UrlToBytes(secret),
+            { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+    }
 
-                            <hr class="p2p-divider">
+    function proofBytes(...parts) {
+        return new TextEncoder().encode(['spotify-p2p', PROTOCOL_VERSION, ...parts].join(':'));
+    }
 
-                            <div class="p2p-step">
-                                <div class="p2p-step-num">2</div>
-                                <div class="p2p-step-text">Paste their response code below</div>
-                            </div>
-                            <textarea id="p2p-host-answer" class="p2p-input" placeholder="Paste guest's response code here..." rows="3"></textarea>
-                            <button id="p2p-host-accept" class="p2p-btn primary">Accept Answer</button>
-                        </div>
-                        <button id="p2p-host-reconnect" class="p2p-btn">Generate New Connection Code</button>
+    async function friendAddress(secret) {
+        const bytes = await crypto.subtle.sign('HMAC', await pairingKey(secret), proofBytes('address'));
+        return 'friend-' + Array.from(new Uint8Array(bytes).slice(0, 16),
+            b => b.toString(16).padStart(2, '0')).join('');
+    }
 
-                        <div id="p2p-host-session" class="hidden">
-                            <hr class="p2p-divider">
-                            <div id="p2p-host-now-playing" class="p2p-now-playing-host"></div>
-                            <div id="p2p-host-guests"></div>
-                            <div id="p2p-host-approval" class="hidden">
-                                <p class="p2p-status waiting">Confirm your friend just joined before approving. Guest names are unverified.</p>
-                                <button id="p2p-host-approve" class="p2p-btn primary">Approve Guest</button>
-                                <button id="p2p-host-reject" class="p2p-btn danger">Reject Guest</button>
-                            </div>
-                            <button id="p2p-host-sync" class="p2p-btn" disabled>Sync Now</button>
-                        </div>
+    async function verifyFriend(link, message) {
+        if (!link.friend || link.verified || !link.challenge) return;
+        const sender = link.owner.host ? 'host' : 'guest';
+        const recipient = link.owner.host ? 'guest' : 'host';
+        try {
+            if (message.type === 'challenge' && !link.responded) {
+                link.responded = true;
+                const signed = await crypto.subtle.sign('HMAC', await pairingKey(link.friend.key),
+                    proofBytes(sender, link.id, message.nonce));
+                send(link, { type: 'proof', proof: bytesToBase64Url(new Uint8Array(signed)) });
+            } else if (message.type === 'proof' && !link.checking) {
+                link.checking = true;
+                const verified = await crypto.subtle.verify('HMAC', await pairingKey(link.friend.key),
+                    base64UrlToBytes(message.proof), proofBytes(recipient, link.id, link.challenge));
+                if (!verified || !link.responded) throw new Error('Pairing mismatch');
+                if (!live(link)) return;
+                link.verified = true;
+                beginProfile(link);
+            }
+        } catch {
+            failLink(link, 'Could not verify this friend. Pair again with a new code.');
+        }
+    }
 
-                        <hr class="p2p-divider">
-                        <button id="p2p-host-leave" class="p2p-btn danger">Leave Session</button>
-                    </div>
+    // src/queue.js
+    // Use the host's manually queued Spotify items. Never replace the whole queue,
+    // send the host's playlist context, or mutate a guest's native queue.
+    const QUEUE_ERRORS = {
+        stale: 'The queue changed. Try that move again.',
+        unavailable: 'Spotify could not update the queue. Start a track on the host and retry.',
+        busy: 'The queue is updating. Try again in a moment.',
+        ambiguous: 'Spotify has not identified these duplicates yet. Reorder them in Spotify.'
+    };
 
-                    <div id="p2p-join" class="hidden">
-                        <div class="p2p-step">
-                            <div class="p2p-step-num">1</div>
-                            <div class="p2p-step-text">Paste the host's code below</div>
-                        </div>
-                        <textarea id="p2p-join-offer" class="p2p-input" placeholder="Paste host's code here..." rows="3"></textarea>
-                        <button id="p2p-join-connect" class="p2p-btn primary">Generate Response</button>
+    function parseQueueInput(value) {
+        const text = String(value).trim();
+        if (validQueueUri(text)) return text;
+        try {
+            const url = new URL(text);
+            if (url.origin !== 'https://open.spotify.com') return null;
+            const match = /^\/(?:intl-[a-zA-Z-]+\/)?(track|episode)\/([A-Za-z0-9]{22})\/?$/.exec(url.pathname);
+            return match ? 'spotify:' + match[1] + ':' + match[2] : null;
+        } catch {
+            return null;
+        }
+    }
 
-                        <hr class="p2p-divider">
+    function priorityItems(api) {
+        const queued = api?.getQueue?.()?.queued;
+        if (Array.isArray(queued)) return queued;
+        const raw = Spicetify.Queue?.nextTracks;
+        if (!Array.isArray(raw)) return null;
+        return raw.filter(entry => entry?.provider === 'queue'
+            || entry?.contextTrack?.metadata?.is_queued === 'true').map(entry => entry.contextTrack);
+    }
 
-                        <div class="p2p-step">
-                            <div class="p2p-step-num">2</div>
-                            <div class="p2p-step-text">Copy this response and send it to the host</div>
-                        </div>
-                        <div id="p2p-join-answer" class="p2p-code hidden"></div>
-                        <button id="p2p-join-copy" class="p2p-btn hidden">Copy Response</button>
+    function sharedTrack(item) {
+        const name = item.name || item.metadata?.title || item.uri;
+        const artist = item.artists?.map(a => a.name).join(', ') || item.metadata?.artist_name || '';
+        return { uri: item.uri, name: String(name).slice(0, 100), artist: String(artist).slice(0, 100) };
+    }
 
-                        <div id="p2p-join-error" class="hidden" style="margin-top:12px;">
-                            <p class="p2p-status error" id="p2p-join-error-text"></p>
-                        </div>
-
-                        <hr class="p2p-divider">
-                        <button id="p2p-join-back" class="p2p-btn danger">Back</button>
-                    </div>
-
-                    <div id="p2p-session" class="hidden">
-                        <div id="p2p-connection2" class="p2p-connection">
-                            <div id="p2p-connection-dot2" class="p2p-dot p2p-dot-connected"></div>
-                            <span id="p2p-connection-label2" class="p2p-connection-label">Connected to host</span>
-                        </div>
-
-                        <div id="p2p-now-playing" class="hidden"></div>
-
-                        <div id="p2p-peer-info"></div>
-
-                        <hr class="p2p-divider">
-                        <button id="p2p-sync-btn" class="p2p-btn">Sync Now</button>
-                        <button id="p2p-session-reconnect" class="p2p-btn hidden">Reconnect</button>
-                        <button id="p2p-session-leave" class="p2p-btn danger">Leave Session</button>
-                    </div>
-                </div>
-            </div>
-
-        `;
-        document.body.appendChild(c);
-
-        document.getElementById('p2p-quick-host').onclick = () => startQuick();
-        document.getElementById('p2p-quick-form').onsubmit = event => {
-            event.preventDefault();
-            const code = document.getElementById('p2p-pin').value;
-            if (/^[0-9]{6}$/.test(code) && !quickPeer) startQuick(code);
+    function readQueue() {
+        const api = Spicetify.Platform.PlayerAPI;
+        let queued;
+        try { queued = priorityItems(api); } catch { queued = null; }
+        const available = queued !== null;
+        const shareable = (queued || []).filter(track => validQueueUri(track?.uri) && !track.isLocal);
+        const refs = shareable.slice(0, MAX_QUEUE).map(({ uri, uid }) => ({ uri, uid: uid || '' }));
+        const snapshot = {
+            type: 'queue', items: shareable.slice(0, MAX_QUEUE).map(sharedTrack),
+            more: shareable.length > MAX_QUEUE,
+            canAdd: available && !!(api?.addToQueue || Spicetify.addToQueue),
+            canMove: available && typeof api?.reorderQueue === 'function'
         };
-        document.getElementById('p2p-cancel').onclick = leave;
-        document.getElementById('p2p-copy-pin').onclick = async () => {
-            try {
-                await navigator.clipboard.writeText(document.getElementById('p2p-invite').textContent);
-                showToast('Code copied');
-            } catch {
-                showToast('Select the code to copy it manually', 'warning');
+        const ambiguous = new Set();
+        for (const { uri, uid } of refs) {
+            if (!uid && queued.filter(entry => entry?.uri === uri).length > 1) ambiguous.add(uri);
+        }
+        return { snapshot, refs, ambiguous };
+    }
+
+    function refreshQueue(target = null) {
+        if (!room?.host) return;
+        const { snapshot, refs, ambiguous } = readQueue();
+        const signature = JSON.stringify([refs, snapshot, [...ambiguous]]);
+        if (signature !== room.queueSignature) {
+            room.queueSignature = signature;
+            room.refs = refs;
+            room.ambiguous = ambiguous;
+            room.queue = { ...snapshot, revision: ++room.revision };
+            renderQueue();
+            broadcast(room.queue);
+        } else if (target) {
+            send(target, room.queue);
+        }
+    }
+
+    function queueError(link, reason) {
+        if (link) send(link, { type: 'queue-error', reason });
+        else toast(QUEUE_ERRORS[reason], 'warning');
+    }
+
+    // Serialize Spotify mutations across all guests. Two simultaneous adds can
+    // both succeed. A move based on an older ordering is explicitly rejected.
+    function changeQueue(edit, link = null) {
+        const owner = room;
+        if (!owner?.host || (link && !ready(link))) return;
+        if (owner.queuedEdits >= 10) return queueError(link, 'busy');
+        owner.queuedEdits++;
+        owner.queueTail = owner.queueTail.then(() => {
+            if (room !== owner || (link && !ready(link))) return;
+            return applyQueueEdit(owner, edit, link);
+        }).catch(() => {
+            if (owner === room) queueError(link, 'unavailable');
+        }).finally(() => { owner.queuedEdits--; });
+    }
+
+    async function applyQueueEdit(owner, edit, link) {
+        refreshQueue();
+        const { queue, refs, ambiguous } = owner;
+        const api = Spicetify.Platform.PlayerAPI;
+        let apply;
+        if (edit.action === 'add') {
+            if (!queue.canAdd || queue.items.length >= MAX_QUEUE) return queueError(link, 'unavailable');
+            const tracks = [{ uri: edit.uri }];
+            apply = () => api?.addToQueue ? api.addToQueue(tracks) : Spicetify.addToQueue(tracks);
+        } else {
+            const from = refs[edit.index];
+            const to = refs[edit.index + edit.direction];
+            if (!queue.canMove || !from || !to || queue.revision !== edit.revision) {
+                if (link) send(link, queue);
+                return queueError(link, 'stale');
             }
+            if (ambiguous.has(from.uri) || ambiguous.has(to.uri)) return queueError(link, 'ambiguous');
+            apply = () => api.reorderQueue([from], edit.direction < 0 ? { before: to } : { after: to });
+        }
+        await withTimeout(apply(), 5000);
+        // The Spotify queue event can arrive after the setter resolves.
+        for (let i = 0; i < 15 && owner === room && owner.queue === queue; ++i) {
+            refreshQueue();
+            if (owner.queue === queue) await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        if (owner === room && owner.queue === queue) queueError(link, 'unavailable');
+    }
+
+    function submitEdit(edit) {
+        const normalized = validateQueueEdit(edit);
+        if (!normalized || !room) return false;
+        if (room.host) {
+            void changeQueue(normalized);
+            return true;
+        }
+        const host = hostLink();
+        return ready(host) && send(host, normalized);
+    }
+
+    function canQueue() {
+        return !!room?.queue?.canAdd && room.queue.items.length < MAX_QUEUE
+            && (room.host || ready(hostLink()));
+    }
+
+    function addSharedTrack(uri) {
+        if (!canQueue()) return toast('Shared queue unavailable or full.', 'warning');
+        if (!submitEdit({ action: 'add', uri })) return toast('Use a Spotify track or episode link.', 'warning');
+        $('queue-input').value = '';
+        toast('Requested a queue update.');
+    }
+
+    function skipToNext() {
+        if (!room?.queue?.items.length) return;
+        if (room.host) Spicetify.Player.next();
+        else requestControl({ action: 'next' });
+    }
+
+    function onQueueUpdate() {
+        if (room?.host) refreshQueue();
+    }
+
+    // src/playback.js
+    const DRIFT_THRESHOLD = 150;
+    const HEARTBEAT_INTERVAL = 1000;
+    const CONTROL_COOLDOWN = 80;
+    const PLAYBACK_RETRY_DELAY = 30000;
+    const PROBE_INTERVAL = 2000;
+    const now = () => performance.now();
+
+    function playerState() {
+        const player = Spicetify.Player;
+        const item = player.data?.item;
+        if (!isPlayableSpotifyUri(item?.uri)) return null;
+        const position = player.getProgress();
+        if (!Number.isFinite(position)) return null;
+        return {
+            playing: !!player.isPlaying(), pos: Math.max(0, Math.min(MAX_TRACK_POSITION, Math.round(position))),
+            uri: item.uri, name: item.name?.slice(0, MAX_METADATA_LENGTH) || null,
+            artist: item.artists?.map(a => a.name).join(', ').slice(0, MAX_METADATA_LENGTH) || null,
+            image: null, ts: Date.now()
         };
-        document.getElementById('p2p-close').onclick = togglePanel;
-        document.getElementById('p2p-host-btn').onclick = () => runNewSessionTask(startHost);
-        document.getElementById('p2p-join-btn').onclick = showJoinView;
-        document.getElementById('p2p-host-copy').onclick = copyHostOffer;
-        document.getElementById('p2p-host-accept').onclick = acceptAnswer;
-        document.getElementById('p2p-host-reconnect').onclick = () => quickPeer ? startQuick() : runNewSessionTask(startHost);
-        document.getElementById('p2p-host-leave').onclick = leave;
-        document.getElementById('p2p-host-sync').onclick = manualSync;
-        document.getElementById('p2p-host-approve').onclick = approveGuest;
-        document.getElementById('p2p-host-reject').onclick = rejectGuest;
-        document.getElementById('p2p-join-connect').onclick = generateAnswer;
-        document.getElementById('p2p-join-copy').onclick = copyJoinAnswer;
-        document.getElementById('p2p-join-back').onclick = leave;
-        document.getElementById('p2p-sync-btn').onclick = manualSync;
-        document.getElementById('p2p-session-reconnect').onclick = beginGuestReconnect;
-        document.getElementById('p2p-session-leave').onclick = leave;
     }
 
-    function togglePanel() {
-        document.getElementById('spotify-p2p-panel').classList.toggle('open');
+    // Use only local elapsed time. The two computers' wall clocks need not agree.
+    // Cap compensation so a stalled probe cannot cause a multi-second seek.
+    function targetPosition(state, rtt, elapsed, duration) {
+        const delay = state.playing ? Math.min(500, (rtt || 0) / 2) + Math.max(0, elapsed) : 0;
+        const end = isFinitePosition(duration) && duration > 0 ? duration : MAX_TRACK_POSITION;
+        return Math.round(Math.min(end, state.pos + delay));
     }
 
-    function runNewSessionTask(task) {
-        const expectedVersion = sessionTracker.next();
-        void task().catch((error) => {
-            if (!sessionTracker.isCurrent(expectedVersion)) return;
-            console.error('SpotifyP2P: Failed to start session', error);
+    // A single late heartbeat should not introduce an audible seek. Small drift
+    // must persist in the same direction. Explicit player changes bypass this filter.
+    function shouldCorrect(delta, previous, immediate = false, threshold = DRIFT_THRESHOLD) {
+        if (!Number.isFinite(delta) || Math.abs(delta) <= threshold) return false;
+        return immediate || Math.abs(delta) >= 500 ||
+            (Math.abs(previous) > threshold && Math.sign(previous) === Math.sign(delta));
+    }
+
+    function median(values) {
+        const sorted = [...values].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+    }
+
+    function probe(link) {
+        if (!link.approved || !live(link)) return;
+        const seq = ++link.seq;
+        link.probes.set(seq, now());
+        if (link.probes.size > 5) link.probes.delete(link.probes.keys().next().value);
+        send(link, { type: 'ping', seq, rtt: link.rtt, drift: link.drift });
+    }
+
+    function receivePong(link, seq) {
+        if (!link.probes.has(seq)) return;
+        const sample = now() - link.probes.get(seq);
+        link.probes.delete(seq);
+        if (sample < 0 || sample > 5000) return;
+        link.samples.push(sample);
+        if (link.samples.length > 5) link.samples.shift();
+        link.rtt = Math.round(median(link.samples));
+        renderQuality(link);
+    }
+
+    function syncHost(target = null, immediate = false) {
+        if (!room?.host) return;
+        const state = playerState();
+        // Do not pull guests back to the old track while Spotify processes
+        // their selection. Native events can publish the new track immediately.
+        if (room.changingTrack && state?.uri !== room.changingTrack) return;
+        renderTrack(state, true);
+        if (!state) return;
+        const payload = { type: 'sync', state, immediate };
+        if (target) send(target, payload);
+        else broadcast(payload);
+    }
+
+    function sampleProgress(position, playing, uri) {
+        const at = now();
+        const previous = room.progress;
+        const duration = Spicetify.Player.getDuration?.();
+        room.progress = { at, position, playing, uri, duration };
+        if (!previous || uri !== previous.uri || playing !== previous.playing) return false;
+        const prediction = previous.position + (previous.playing ? at - previous.at : 0);
+        return Math.abs(position - prediction) > DRIFT_THRESHOLD;
+    }
+
+    function onProgress(event) {
+        if (!room || !hasListeners()) return;
+        const p = Spicetify.Player;
+        const uri = p.data?.item?.uri;
+        if (!uri) return;
+        const pos = event?.data ?? p.getProgress();
+        if (!isFinitePosition(pos) || !isPlayableSpotifyUri(uri)) return;
+        if (!sampleProgress(pos, p.isPlaying(), uri)) return;
+        if (room.host) syncHost(null, true);
+        else requestControl({ action: 'seek', pos: Math.round(pos) });
+    }
+
+    function onTrackChange() {
+        if (!room) return;
+        const previous = room.progress;
+        room.progress = null;
+        const state = playerState();
+        if (room.host) {
+            syncHost(null, true);
+            refreshQueue();
+        } else if (state && ready(hostLink())) {
+            // A guest's personal queue may auto-advance just before the host's queue.
+            // Let the host choose the next song at a natural track boundary.
+            if (previous?.playing && previous.duration > 0 &&
+                previous.duration - previous.position <= 1200) {
+                send(hostLink(), { type: 'request-sync' });
+            } else {
+                requestControl({ action: 'play-uri', uri: state.uri });
+            }
+        }
+        if (state && room) sampleProgress(state.pos, state.playing, state.uri);
+    }
+
+    function onPlayPause() {
+        if (!room) return;
+        const state = playerState();
+        if (!state) return;
+        sampleProgress(state.pos, state.playing, state.uri);
+        if (room.host) syncHost(null, true);
+        else requestControl({ action: state.playing ? 'play' : 'pause' });
+    }
+
+    function matchesControl(control, state) {
+        switch (control.action) {
+            case 'play': return state.playing;
+            case 'pause': return !state.playing;
+            case 'play-uri': return state.uri === control.uri;
+            case 'seek': return Math.abs(control.pos - state.pos) < 500;
+            case 'next': return state.uri !== control.previousUri;
+            default: return false;
+        }
+    }
+
+    function requestControl(control) {
+        const link = hostLink();
+        if (!ready(link) || link.applying) return;
+        // A track selection often emits songchange and play in the same turn.
+        // playUri already starts the selected track, so do not resume the old one.
+        if (control.action === 'play' && link.requested?.action === 'play-uri'
+            && now() < link.requested.until && link.requested.uri === Spicetify.Player.data?.item?.uri) return;
+        const echo = link.echo;
+        if (echo && now() < echo.until) {
+            const expected = echo.pos + (echo.playing ? now() - echo.at : 0);
+            if (control.action === 'seek' && Math.min(Math.abs(control.pos - expected),
+                Math.abs(control.pos - echo.pos)) <= DRIFT_THRESHOLD) return;
+            if (control.action === 'play-uri' && control.uri === echo.uri) return;
+            if (control.action === (echo.playing ? 'play' : 'pause')) return;
+        }
+        if (send(link, { type: 'control', ...control })) {
+            link.echo = null;
+            link.requested = { ...control, previousUri: Spicetify.Player.data?.item?.uri, until: now() + 700 };
+        }
+    }
+
+    function enqueueControl(link, control) {
+        const owner = link.owner;
+        if (owner.queuedControls >= 12) return;
+        owner.queuedControls++;
+        owner.controlTail = owner.controlTail.then(() => applyControl(link, control))
+            .finally(() => { owner.queuedControls--; });
+    }
+
+    async function applyControl(link, control) {
+        if (!ready(link)) return;
+        const player = Spicetify.Player;
+        try {
+            switch (control.action) {
+                case 'play': await player.play(); break;
+                case 'pause': await player.pause(); break;
+                case 'next': await player.next(); break;
+                case 'prev': await player.back(); break;
+                case 'play-uri':
+                    if (player.data?.item?.uri !== control.uri) {
+                        link.owner.changingTrack = control.uri;
+                        try {
+                            await withTimeout(player.playUri(control.uri), 8000);
+                            const deadline = now() + 2500;
+                            while (live(link) && player.data?.item?.uri !== control.uri && now() < deadline) {
+                                await new Promise(resolve => setTimeout(resolve, 50));
+                            }
+                            if (player.data?.item?.uri !== control.uri) throw new Error('Track unavailable');
+                        } finally {
+                            link.owner.changingTrack = null;
+                        }
+                    } else if (!player.isPlaying()) player.play();
+                    break;
+                case 'seek': {
+                    const duration = player.getDuration?.();
+                    await player.seek(Math.round(duration > 0 ? Math.min(control.pos, duration) : control.pos));
+                    break;
+                }
+            }
+            // Native changes normally trigger an event. Also sample once for clients
+            // that do not report seeks, or take a tick to commit player state.
+            if (ready(link)) link.owner.timers.schedule('post-control', 100, () => syncHost());
+        } catch {
+            if (ready(link)) {
+                syncHost();
+                toast('Spotify could not apply this playback request.', 'warning');
+            }
+        }
+    }
+
+    async function applySync(link, state, immediate = false) {
+        if (!ready(link) || !state.uri) return;
+        // A paused seek can land between our polls. Sample before a heartbeat
+        // has a chance to overwrite this local action.
+        if (!link.applying && Spicetify.Player.data?.item?.uri === state.uri
+            && !Spicetify.Player.isPlaying()) onProgress();
+        if (link.requested && now() < link.requested.until && !matchesControl(link.requested, state)) return;
+        link.requested = null;
+        link.pending = { state, received: now(), immediate: immediate || link.pending?.immediate };
+        if (link.applying) return;
+        link.applying = true;
+        const p = Spicetify.Player;
+        let loading;
+        try {
+            while (ready(link) && link.pending) {
+                const next = link.pending;
+                link.pending = null;
+                const { state: desired, received } = next;
+                if (link.blocked?.uri === desired.uri && now() < link.blocked.until) continue;
+                loading = desired.uri;
+                const change = p.data?.item?.uri !== desired.uri;
+                if (change) {
+                    link.drift = null;
+                    renderQuality(link);
+                    await withTimeout(p.playUri(desired.uri), 10000);
+                    const deadline = now() + 3000;
+                    while (ready(link) && p.data?.item?.uri !== desired.uri && now() < deadline
+                        && (!link.pending || link.pending.state.uri === desired.uri)) {
+                        await new Promise(resolve => setTimeout(resolve, 50));
+                    }
+                    if (!ready(link)) return;
+                    if (p.data?.item?.uri !== desired.uri) {
+                        if (link.pending && link.pending.state.uri !== desired.uri) continue;
+                        throw new Error('Spotify did not load the track');
+                    }
+                    link.blocked = null;
+                    if (link.pending) { link.pending.immediate = true; continue; }
+                }
+                if (now() - received > 4000) {
+                    send(link, { type: 'request-sync' });
+                    continue;
+                }
+                const target = targetPosition(desired, link.rtt, now() - received, p.getDuration?.());
+                const delta = Math.round(p.getProgress() - target);
+                const correcting = shouldCorrect(delta, link.lastDelta,
+                    next.immediate || change || !desired.playing || desired.playing !== p.isPlaying());
+                link.lastDelta = correcting ? null : delta;
+                link.drift = validDrift(delta) ? delta : null;
+                if (correcting || desired.playing !== p.isPlaying()) {
+                    link.echo = { ...desired, pos: target, at: now(), until: now() + 1000 };
+                    if (correcting) await p.seek(target);
+                    if (!ready(link) || link.pending) continue;
+                    if (desired.playing !== p.isPlaying()) await p[desired.playing ? 'play' : 'pause']();
+                    if (!ready(link)) return;
+                }
+                sampleProgress(p.getProgress(), p.isPlaying(), desired.uri);
+                renderTrack(desired, false);
+                renderQuality(link);
+            }
+        } catch {
+            if (ready(link)) {
+                link.blocked = { uri: loading, until: now() + PLAYBACK_RETRY_DELAY };
+                link.drift = null;
+                renderQuality(link);
+                toast('This track may be unavailable on your account. Sync Now retries.', 'warning');
+            }
+        } finally {
+            link.applying = false;
+        }
+    }
+
+    function manualSync() {
+        if (!room) return;
+        if (room.host) {
+            syncHost(null, true);
+            refreshQueue();
+        } else if (ready(hostLink())) {
+            hostLink().blocked = null;
+            hostLink().requested = null;
+            send(hostLink(), { type: 'request-sync' });
+        }
+    }
+
+    // Volume is a local UI convenience only. There is deliberately no volume
+    // message, volume restoration, or volume write on join, sync, or disconnect.
+    function refreshVolume() {
+        const player = Spicetify.Player;
+        let volume;
+        try { volume = player.getVolume?.(); } catch { /* No active device yet. */ }
+        const enabled = typeof player.setVolume === 'function' && Number.isFinite(volume) && volume >= 0 && volume <= 1;
+        visible('volume-row', enabled);
+        if (enabled && !$('volume').matches(':active')) {
+            $('volume').value = Math.round(volume * 100);
+            $('volume-value').textContent = $('volume').value + '%';
+        }
+    }
+
+    // src/room.js
+    let room = null;
+    const RECOVERY_GRACE = 15000;
+    const SILENT_AFTER = 6500;
+    const HANDSHAKE_TIMEOUT = 15000;
+
+    async function withTimeout(task, timeout) {
+        let timer;
+        try {
+            return await Promise.race([task, new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('Spotify timed out')), timeout);
+            })]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    function live(link) {
+        return !!link && room === link.owner && room.links.has(link);
+    }
+
+    function ready(link) {
+        return live(link) && link.approved && !link.recovering && link.channel?.readyState === 'open';
+    }
+
+    function hostLink() {
+        return room && !room.host ? room.links.values().next().value : null;
+    }
+
+    function hasListeners() {
+        return room && [...room.links].some(ready);
+    }
+
+    function newRoom(host, mode) {
+        leave();
+        const owner = {
+            host, mode, links: new Set(), timers: createTimerRegistry(), serial: 0,
+            name: prefs.name || (host ? 'Host' : 'Guest'), pending: null,
+            revision: 0, queue: null, progress: null, queuedEdits: 0, queueTail: Promise.resolve(),
+            queuedControls: 0, controlTail: Promise.resolve(), changingTrack: null
+        };
+        room = owner;
+        owner.heartbeat = setInterval(() => {
+            if (room !== owner) return;
+            for (const link of owner.links) {
+                if (!link.approved) continue;
+                if (now() - link.lastRx > SILENT_AFTER) recover(link);
+                if (!host && now() - link.lastProbe >= PROBE_INTERVAL - 50) {
+                    link.lastProbe = now();
+                    probe(link);
+                }
+            }
+            if (host && room === owner) {
+                if (hasListeners()) syncHost();
+                refreshQueue();
+            }
+            if ($('spotify-p2p-panel').classList.contains('open')) refreshVolume();
+        }, HEARTBEAT_INTERVAL);
+        // Spicetify's onprogress only fires during playback. Sample paused seeks too.
+        owner.pausedPoll = setInterval(() => {
+            if (room === owner && hasListeners() && Spicetify.Player.data?.item && !Spicetify.Player.isPlaying()) onProgress();
+        }, 150);
+        if (host) {
+            view('host');
+            refreshQueue();
+        }
+        return owner;
+    }
+
+    function newLink(mode, friend = null) {
+        if (room.pending || room.links.size >= MAX_GUESTS) return null;
+        const link = {
+            owner: room, serial: ++room.serial, mode, friend,
+            id: createSessionId(), timers: createTimerRegistry(),
+            opened: false, approved: false, verified: !friend, recovering: false,
+            profile: null, rtt: null, drift: null, samples: [], probes: new Map(),
+            seq: 0, lastRx: now(), lastProbe: 0,
+            recent: new Map(), windowStart: now(), messageCount: 0
+        };
+        room.links.add(link);
+        room.pending = link;
+        return link;
+    }
+
+    function release(link) {
+        // Invalidate before close. PeerJS can emit synchronously during destroy.
+        const owner = link.owner;
+        if (!owner.links.delete(link)) return;
+        if (owner.pending === link) owner.pending = null;
+        link.timers.clearAll();
+        link.pending = null;
+        try { link.channel?.close(); } catch {}
+        try { link.peer?.destroy(); } catch {}
+        try { link.pc?.close(); } catch {}
+    }
+
+    function endRoom() {
+        const owner = room;
+        if (!owner) return;
+        room = null;
+        clearInterval(owner.heartbeat);
+        clearInterval(owner.pausedPoll);
+        owner.timers.clearAll();
+        for (const link of owner.links) release(link);
+    }
+
+    function leave() {
+        endRoom();
+        if ($('home')) resetPanel();
+    }
+
+    function failLink(link, reason) {
+        if (!live(link)) return;
+        const owner = room;
+        const wasPending = owner.pending === link;
+        release(link);
+        if (owner.host && (owner.links.size || link.opened || owner.hadGuests)) {
+            if (wasPending) clearInvite();
+            updateListeners();
+            renderRoom();
+            $('host-note').textContent = reason;
+        } else if (!owner.host && link.opened) {
+            endRoom();
+            resetPanel();
+            view('session');
+            $('connection-label2').textContent = reason;
+            $('session-reconnect').onclick = () => {
+                leave();
+                if (link.friend && prefs.friends.includes(link.friend)) startQuick(null, link.friend, false);
+                else if (link.mode === 'manual') view('join');
+                else $('pin').focus();
+            };
+            $('session-reconnect').textContent = link.friend ? 'Rejoin saved friend' : 'Reconnect';
+            visible('session-reconnect', true);
+        } else if (!owner.host && link.mode === 'manual') {
             leave();
-            showToast('Could not start the session', 'error');
-        });
+            view('join');
+            $('join-error-text').textContent = reason;
+        } else {
+            leave();
+            $('quick-status').textContent = reason;
+        }
+        toast(reason, 'warning');
     }
 
-    function showHome() {
-        document.getElementById('p2p-home').classList.remove('hidden');
-        document.getElementById('p2p-host').classList.add('hidden');
-        document.getElementById('p2p-join').classList.add('hidden');
-        document.getElementById('p2p-session').classList.add('hidden');
+    function disconnect(link) {
+        failLink(link, room?.host ? (link.profile?.name || 'Guest') + ' disconnected.' : 'Disconnected from host.');
     }
 
-    function showHostView() {
-        document.getElementById('p2p-home').classList.add('hidden');
-        document.getElementById('p2p-host').classList.remove('hidden');
-        document.getElementById('p2p-join').classList.add('hidden');
-        document.getElementById('p2p-session').classList.add('hidden');
+    function recover(link) {
+        if (!live(link) || !link.opened || link.recovering) return;
+        link.recovering = true;
+        link.pending = null;
+        link.lastDelta = null;
+        link.requested = null;
+        link.rtt = link.drift = null;
+        link.samples = [];
+        link.probes.clear();
+        link.timers.schedule('recovery', RECOVERY_GRACE, () => failLink(link, 'Connection lost. Rejoin to resume.'));
+        renderRoom();
     }
 
-    function showJoinView() {
-        document.getElementById('p2p-home').classList.add('hidden');
-        document.getElementById('p2p-host').classList.add('hidden');
-        document.getElementById('p2p-join').classList.remove('hidden');
-        document.getElementById('p2p-session').classList.add('hidden');
+    function restored(link) {
+        if (!live(link) || !link.recovering) return;
+        link.recovering = false;
+        link.lastRx = now();
+        link.timers.clear('recovery');
+        renderRoom();
+        if (!link.approved) return;
+        if (room.host) {
+            syncHost(link, true);
+            refreshQueue(link);
+            updateListeners();
+        } else {
+            room.progress = null;
+            probe(link);
+            manualSync();
+        }
     }
 
-    function showSessionView() {
-        document.getElementById('p2p-home').classList.add('hidden');
-        document.getElementById('p2p-host').classList.add('hidden');
-        document.getElementById('p2p-join').classList.add('hidden');
-        document.getElementById('p2p-session').classList.remove('hidden');
+    function observeConnection(link, pc) {
+        if (!pc) return;
+        const changed = () => {
+            if (!live(link)) return;
+            if (['closed', 'failed'].includes(pc.connectionState) || ['failed', 'closed'].includes(pc.iceConnectionState)) {
+                failLink(link, 'Direct connection failed. Rejoin to resume.');
+            } else if (pc.connectionState === 'disconnected' || pc.iceConnectionState === 'disconnected') {
+                link.transportDown = true;
+                recover(link);
+            } else if (pc.connectionState === 'connected' || ['completed', 'connected'].includes(pc.iceConnectionState)) {
+                link.transportDown = false;
+                restored(link);
+            }
+        };
+        pc.addEventListener('connectionstatechange', changed);
+        pc.addEventListener('iceconnectionstatechange', changed);
     }
 
-    function setGuestConnectionStatus(label, state) {
-        const dot = document.getElementById('p2p-connection-dot2');
-        const status = document.getElementById('p2p-connection-label2');
-        if (dot) dot.className = `p2p-dot p2p-dot-${state}`;
-        if (status) status.textContent = label;
+    function send(link, payload) {
+        if (!live(link) || link.channel?.readyState !== 'open') return false;
+        if (link.recovering && !['ping', 'pong'].includes(payload.type)) return false;
+        const raw = JSON.stringify(createPeerMessage(payload, link.id));
+        if (raw.length > MAX_DATA_MESSAGE_LENGTH || link.channel.bufferedAmount > 256 * 1024) return false;
+        try {
+            link.channel.send(raw);
+            return true;
+        } catch {
+            recover(link);
+            return false;
+        }
     }
 
-    function canRequestNativePlayback() {
-        return isGuest
-            && hostApproved
-            && !applyingState
-            && performance.now() >= suppressGuestPlaybackUntil
-            && dataChannel?.readyState === 'open';
+    function broadcast(payload) {
+        if (!room?.host) return;
+        for (const link of room.links) if (ready(link)) send(link, payload);
     }
 
-    function requestGuestTrack() {
-        guestProgressSample = null;
-        const state = getPlayerState();
-        if (!canRequestNativePlayback() || !state?.uri) return;
-        sendData({ type: 'control', action: 'play-uri', uri: state.uri });
-        suppressGuestPlaybackEvents(LOCAL_TRACK_EVENT_SUPPRESSION);
-        showToast('Requested track from host', 'info');
+    function updateListeners() {
+        const names = [...room.links].filter(l => l.approved).map(l => l.profile.name);
+        broadcast({ type: 'listeners', names });
     }
 
-    function requestGuestPlayPause() {
-        if (!canRequestNativePlayback()) return;
-        sendData({
-            type: 'control',
-            action: Spicetify.Player.isPlaying() ? 'play' : 'pause'
-        });
+    function channelOpened(link) {
+        if (!live(link) || link.opened) return;
+        link.opened = true;
+        link.timers.clearAll();
+        // Keep the data connection, but release the ID and signaling socket now.
+        link.peer?.disconnect();
+        if (room.host) clearInvite();
+        else {
+            $('pin').value = '';
+            $('join-offer').value = '';
+            $('join-answer').textContent = '';
+            view('session');
+        }
+        renderRoom();
+        link.timers.schedule('hello', HANDSHAKE_TIMEOUT, () => failLink(link, 'The other client did not finish pairing.'));
+        if (link.friend) {
+            link.challenge = createSessionId();
+            send(link, { type: 'challenge', nonce: link.challenge });
+        } else beginProfile(link);
     }
 
-    function requestGuestSeek(event) {
-        const position = Number(event?.data);
-        const now = performance.now();
-        const previous = guestProgressSample;
-        guestProgressSample = isFinitePosition(position)
-            ? { position, at: now, playing: Spicetify.Player.isPlaying() }
-            : null;
-        if (!previous || !guestProgressSample || !canRequestNativePlayback()) return;
-
-        const expected = previous.position + (previous.playing ? now - previous.at : 0);
-        if (Math.abs(position - expected) < 2000) return;
-        sendData({ type: 'control', action: 'seek', pos: position });
+    function beginProfile(link) {
+        if (!room.host) {
+            link.timers.clear('hello');
+            send(link, { type: 'profile', profile: { name: room.name } });
+            renderRoom();
+        } else if (link.earlyProfile) {
+            receiveProfile(link, link.earlyProfile);
+        }
     }
 
-    function clearDisconnectGracePeriod() {
-        if (!disconnectTimer) return;
-        clearTimeout(disconnectTimer);
-        disconnectTimer = null;
-    }
-
-    function handleConnectionLoss(peerConnection, onFailure) {
-        if (peerConnection.connectionState === 'failed') {
-            clearDisconnectGracePeriod();
-            onFailure();
+    function receiveProfile(link, profile) {
+        if (link.profile) return;
+        // A saved peer's signature may still be in Web Crypto when its profile arrives.
+        if (!link.verified) {
+            link.earlyProfile = profile;
             return;
         }
-        if (peerConnection.connectionState !== 'disconnected' || disconnectTimer) return;
-
-        disconnectTimer = setTimeout(() => {
-            disconnectTimer = null;
-            if (peerConnection.connectionState === 'disconnected') onFailure();
-        }, DISCONNECT_GRACE_PERIOD);
-    }
-
-    function reportIceServerError(event) {
-        if (event.errorCode !== 701) return;
-        console.warn('SpotifyP2P: ICE server unreachable', event.url, event.errorText);
-    }
-
-    function hasIceCandidate(peerConnection) {
-        return /(?:^|\r?\n)a=candidate:/.test(peerConnection?.localDescription?.sdp || '');
-    }
-
-    function prepareGuestReconnect() {
-        showSessionView();
-        setGuestConnectionStatus('Disconnected — get a new code from the host', 'disconnected');
-        document.getElementById('p2p-sync-btn').disabled = true;
-        document.getElementById('p2p-session-reconnect').classList.remove('hidden');
-    }
-
-    function beginGuestReconnect() {
-        const quick = !!quickPeer;
-        leave();
-        if (quick) {
-            document.getElementById('p2p-pin').focus();
-            showToast('Ask the host for a new six-digit code');
-            return;
+        if (room.host && profile.name === 'Guest') profile.name = 'Guest ' + link.serial;
+        link.profile = profile;
+        link.timers.clear('hello');
+        if (room.host) {
+            $('spotify-p2p-panel').scrollTop = 0;
+            toast(profile.name + ' wants to join.');
         }
-        showJoinView();
-        document.getElementById('p2p-join-offer').focus();
-        showToast('Ask the host for their new connection code', 'info');
+        renderRoom();
     }
 
-    function approveGuest() {
-        if (!isHost || !dataChannel || !remoteProfile) {
-            showToast('No guest is waiting for approval', 'warning');
-            return;
+    function approve() {
+        const link = room?.pending;
+        if (!room?.host || !link?.verified || !link.profile || link.recovering) return;
+        if (!send(link, { type: 'profile', profile: { name: room.name } }) ||
+            !send(link, { type: 'approved' })) return failLink(link, 'Could not approve guest.');
+        link.approved = true;
+        room.pending = null;
+        room.hadGuests = true;
+        const state = playerState();
+        if (state && !room.progress) sampleProgress(state.pos, state.playing, state.uri);
+        link.lastRx = now();
+        $('host-note').textContent = '';
+        updateListeners();
+        refreshQueue(link);
+        syncHost(link, true);
+        renderRoom();
+    }
+
+    function approvedByHost(link) {
+        if (link.approved || !link.profile || !link.verified) return;
+        link.approved = true;
+        link.lastRx = link.lastProbe = now();
+        room.pending = null;
+        probe(link);
+        renderRoom();
+        toast('Joined ' + link.profile.name);
+    }
+
+    function receive(link, raw) {
+        if (!live(link) || !link.opened || typeof raw !== 'string' || raw.length > MAX_DATA_MESSAGE_LENGTH) return;
+        const at = now();
+        if (at - link.windowStart >= 1000) {
+            link.messageCount = 0;
+            link.windowStart = at;
         }
-        guestApproved = true;
-        document.getElementById('p2p-host-approval').classList.add('hidden');
-        document.getElementById('p2p-host-sync').disabled = false;
-        sendData({ type: 'profile', profile: getProfile() });
-        sendData({ type: 'approved' });
-        startHeartbeat();
-        broadcastState();
-        showToast(`${remoteProfile.name} approved`, 'info');
+        if (++link.messageCount > 100) return;
+        let data;
+        try { data = validatePeerMessage(JSON.parse(raw), room.host ? 'host' : 'guest', link.id); }
+        catch { return; }
+        if (!data) return;
+        if (data.type === 'challenge' || data.type === 'proof') return void verifyFriend(link, data);
+        if (data.type === 'profile') return receiveProfile(link, data.profile);
+        if (!link.verified) return;
+        if (data.type === 'approved') return approvedByHost(link);
+        if (!link.approved) return;
+        link.lastRx = at;
+        if (link.recovering) {
+            // Resume on real traffic, but never replay queued edits or player controls.
+            if (link.transportDown || !['ping', 'pong'].includes(data.type)) return;
+            if (data.type === 'pong' && !link.probes.has(data.seq)) return;
+            restored(link);
+        }
+        if (['save-request', 'save-decline', 'save-accept'].includes(data.type)) return friendMessage(link, data);
+        switch (data.type) {
+            case 'ping':
+                link.rtt = data.rtt;
+                link.drift = data.drift;
+                send(link, { type: 'pong', seq: data.seq });
+                renderQuality(link);
+                break;
+            case 'pong': receivePong(link, data.seq); break;
+            case 'control':
+                if (at - (link.recent.get(data.action) ?? -Infinity) < CONTROL_COOLDOWN) return;
+                link.recent.set(data.action, at);
+                enqueueControl(link, data);
+                break;
+            case 'edit': void changeQueue(data, link); break;
+            case 'request-sync':
+                if (at - (link.recent.get('sync') ?? -Infinity) < 250) return;
+                link.recent.set('sync', at);
+                syncHost(link, true);
+                refreshQueue(link);
+                break;
+            case 'sync': void applySync(link, data.state, data.immediate); break;
+            case 'queue': room.queue = data; renderQueue(); break;
+            case 'queue-error': toast(QUEUE_ERRORS[data.reason], 'warning'); break;
+            case 'listeners': room.listeners = data.names; renderListeners(); break;
+        }
     }
 
-    function rejectGuest() {
-        showToast('Guest rejected', 'info');
-        leave();
-    }
-
+    // src/transport.js
     function waitForIceGatheringComplete(peerConnection, timeout = 10000) {
         return new Promise((resolve) => {
             if (peerConnection.iceGatheringState === 'complete') {
@@ -990,42 +1518,21 @@
         });
     }
 
-    function closePeerConnection(peerConnection) {
-        if (peerConnection && peerConnection.connectionState !== 'closed') {
-            try { peerConnection.close(); } catch (error) {}
-        }
-    }
+    let PeerClass;
+    const STUN_SERVERS = {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+        ],
+        iceCandidatePoolSize: 2
+    };
+    const QUICK_PREFIX = 'spotify-p2p-v' + PROTOCOL_VERSION + '-';
+    const INVITE_TTL = 5 * 60 * 1000;
+    const CONNECT_TIMEOUT = 30000;
+    const CLOUD_ERROR = 'Could not reach PeerJS Cloud. Retry or use Advanced options.';
 
-    function resetTransport() {
-        const peer = quickPeer;
-        quickPeer = null;
-        const activeChannel = dataChannel;
-        const activeHostPC = hostPC;
-        const activeGuestPC = guestPC;
-        dataChannel = null;
-        hostPC = null;
-        guestPC = null;
-        lastRemoteControlAt = 0;
-        pendingHostControls.clear();
-        noticeTimers.clearAll();
-        try { activeChannel?.close(); } catch (error) {}
-        peer?.destroy();
-        closePeerConnection(activeHostPC);
-        closePeerConnection(activeGuestPC);
-    }
-
-    async function parseSignal(text, expectedType, expectedSessionId = null) {
-        return parseSignalEnvelope(await decode(text), expectedType, expectedSessionId);
-    }
-
-    // ── Quick Connect ──
-
-    function setJoining(busy) {
-        for (const id of ['p2p-quick-host', 'p2p-pin', 'p2p-quick-join']) {
-            document.getElementById(id).disabled = busy;
-        }
-        document.getElementById('p2p-cancel').classList.toggle('hidden', !busy);
-        document.getElementById('p2p-advanced').classList.toggle('hidden', busy);
+    function hasIceCandidate(pc) {
+        return /(?:^|\n)a=candidate:/.test(pc?.localDescription?.sdp || '');
     }
 
     function randomCode() {
@@ -1034,687 +1541,655 @@
         return String(value[0] % 1000000).padStart(6, '0');
     }
 
-    function startQuick(joinCode = null, retries = 4) {
-        leave();
-        isHost = joinCode === null;
-        isGuest = !isHost;
-        const code = joinCode ?? randomCode();
-        const status = document.getElementById('p2p-quick-status');
-        const invite = document.getElementById('p2p-invite');
-        const copy = document.getElementById('p2p-copy-pin');
-        if (isHost) {
-            showHostView();
-            setConnectionState('connecting');
-            document.getElementById('p2p-manual-host').classList.add('hidden');
-            document.getElementById('p2p-invite-box').classList.remove('hidden');
-            invite.textContent = '…';
-            copy.disabled = true;
-        } else {
-            setJoining(true);
-            document.getElementById('p2p-pin').value = code;
-            status.textContent = 'Connecting to host…';
-        }
+    function timeLeft(milliseconds) {
+        const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+        return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    }
 
-        let peer;
-        let established = false;
-        let expiresAt = 0;
-        const fail = message => {
-            if (quickPeer !== peer || established) return;
-            leave();
-            status.textContent = message;
-        };
-        const unavailable = 'Could not reach PeerJS Cloud. Retry or use Advanced options.';
+    function tickInvite(link) {
+        if (!live(link) || link.claimed) return;
+        const left = link.expiresAt - Date.now();
+        if (left <= 0) return failLink(link, 'Code expired. Host again for a new invitation.');
+        $('countdown').textContent = timeLeft(left);
+        link.timers.schedule('expiry', Math.min(1000, left), () => tickInvite(link));
+    }
+
+    function waitForChannel(link) {
+        link.timers.schedule('connecting', CONNECT_TIMEOUT, () =>
+            failLink(link, 'Direct connection timed out. Check your network and retry.'));
+    }
+
+    function cancelInvite() {
+        const pending = room?.pending;
+        if (pending) failLink(pending, pending.opened ? 'Guest declined.' : 'Invitation canceled.');
+    }
+
+    function attachPeer(link, conn) {
+        const metadata = conn?.metadata;
+        if (!live(link) || link.claimed || conn?.label !== 'spotify-p2p'
+            || conn.serialization !== 'raw' || metadata?.protocol !== PROTOCOL_VERSION
+            || !validId(metadata.sessionId)) {
+            conn?.close();
+            return;
+        }
+        if (room.host && (!link.expiresAt || Date.now() >= link.expiresAt)) {
+            conn.close();
+            return failLink(link, 'Code expired. Host again for a new invitation.');
+        }
+        link.id = metadata.sessionId;
+        link.claimed = true;
+        link.timers.clear('expiry');
+        waitForChannel(link);
+        if (room.host) {
+            visible('invite-box', false);
+            $('host-note').textContent = 'Connecting directly…';
+        }
+        observeConnection(link, conn.peerConnection);
+        conn.on('open', () => {
+            if (!live(link)) return;
+            // PeerJS owns the native event handlers. Use its raw, ordered channel
+            // for writes and bufferedAmount, and PeerJS events for reads.
+            link.channel = conn.dataChannel;
+            channelOpened(link);
+        });
+        conn.on('data', data => receive(link, data));
+        conn.on('close', () => disconnect(link));
+        conn.on('error', () => {
+            if (link.opened) recover(link);
+            else failLink(link, 'Direct connection failed. Try a fresh invite.');
+        });
+    }
+
+    async function connectPeer(link, code, retries = 4) {
+        const { host } = link.owner;
+        link.timers.schedule('cloud', 15000, () => failLink(link, CLOUD_ERROR));
         try {
+            const address = link.friend ? QUICK_PREFIX + await friendAddress(link.friend.key) : QUICK_PREFIX + code;
+            if (!live(link)) return;
             const Peer = loadPeerJS();
-            const id = isHost ? QUICK_PREFIX + code : 'guest-' + createSessionId().replace(/[-_]/g, '0');
-            peer = new Peer(id, { secure: true, config: STUN_SERVERS });
-            quickPeer = peer;
-        } catch (error) {
-            leave();
-            status.textContent = unavailable;
-            return;
+            const peer = new Peer(host ? address : 'guest-' + createSessionId().replace(/[-_]/g, '0'),
+                { secure: true, config: STUN_SERVERS });
+            link.peer = peer;
+            const current = () => live(link) && link.peer === peer && !link.opened;
+            peer.on('call', call => call.close());
+            peer.on('connection', conn => {
+                if (host && current()) attachPeer(link, conn);
+                else conn.close();
+            });
+            peer.on('open', () => {
+                if (!current()) return;
+                link.timers.clear('cloud');
+                if (host) {
+                    link.expiresAt = Date.now() + INVITE_TTL;
+                    $('host-note').textContent = '';
+                    $('invite').textContent = link.friend ? link.friend.name : code;
+                    $('copy-pin').disabled = false;
+                    tickInvite(link);
+                } else {
+                    const conn = peer.connect(address, {
+                        label: 'spotify-p2p', serialization: 'raw', reliable: true,
+                        metadata: { protocol: PROTOCOL_VERSION, sessionId: link.id }
+                    });
+                    if (conn) attachPeer(link, conn);
+                    else failLink(link, CLOUD_ERROR);
+                }
+            });
+            peer.on('disconnected', () => { if (current()) failLink(link, CLOUD_ERROR); });
+            peer.on('error', error => {
+                if (!current()) return;
+                if (host && error.type === 'unavailable-id' && !link.friend && retries > 0) {
+                    link.peer = null;
+                    peer.destroy();
+                    void connectPeer(link, randomCode(), retries - 1);
+                } else if (link.friend && error.type === 'unavailable-id') {
+                    failLink(link, 'This invitation is already open. Try Join instead.');
+                } else if (error.type === 'peer-unavailable') {
+                    failLink(link, link.friend ? 'Ask your friend to host from their saved list first.'
+                        : 'Code not found or expired. Check the code and extension version.');
+                } else failLink(link, CLOUD_ERROR);
+            });
+        } catch {
+            failLink(link, CLOUD_ERROR);
         }
-        noticeTimers.schedule('quick', 15000, () => fail(unavailable));
-        const waitForChannel = () => noticeTimers.schedule('quick', CONNECTION_NOTICE_DELAY,
-            () => fail('Direct connection timed out. Ask for a new code.'));
-
-        function attach(conn) {
-            const metadata = conn.metadata;
-            if (quickPeer !== peer || dataChannel || conn.label !== 'spotify-p2p'
-                || conn.serialization !== 'raw' || metadata?.protocol !== PROTOCOL_VERSION
-                || typeof metadata.sessionId !== 'string' || !SESSION_ID_PATTERN.test(metadata.sessionId)) {
-                conn.close();
-                return;
-            }
-            if (isHost && Date.now() >= expiresAt) {
-                conn.close();
-                fail('Code expired. Host again for a new code.');
-                return;
-            }
-            activeSessionId = metadata.sessionId;
-            waitForChannel();
-            if (isHost) {
-                copy.disabled = true;
-                document.getElementById('p2p-invite-box').classList.add('hidden');
-                setConnectionState('connecting');
-            }
-            // Adapt PeerJS events without replacing its native RTCDataChannel handlers.
-            const channel = {
-                label: conn.label,
-                get readyState() { return conn.open ? 'open' : 'closed'; },
-                send: text => conn.send(text),
-                close: () => conn.close()
-            };
-            setupDataChannel(channel);
-            conn.on('open', () => {
-                if (quickPeer !== peer || dataChannel !== channel || established) return;
-                established = true;
-                noticeTimers.clear('quick');
-                // Release the public ID and close signaling on BOTH ends. destroy()
-                // would also tear down the direct channel, so reserve it for leave().
-                peer.disconnect();
-                invite.textContent = '';
-                document.getElementById('p2p-pin').value = '';
-                if (isHost) document.getElementById('p2p-host-session').classList.remove('hidden');
-                channel.onopen();
-            });
-            conn.on('data', data => channel.onmessage({ data }));
-            conn.on('close', () => {
-                if (!established) fail('Connection closed. Try a new code.');
-                else channel.onclose();
-            });
-            conn.on('error', error => {
-                if (!established) fail('Direct connection failed. Try a new code.');
-                else channel.onerror(error);
-            });
-        }
-
-        peer.on('call', call => call.close());
-        peer.on('connection', conn => {
-            if (isHost) attach(conn);
-            else conn.close();
-        });
-        peer.on('open', () => {
-            if (quickPeer !== peer) return;
-            if (isHost) {
-                expiresAt = Date.now() + INVITE_TTL;
-                invite.textContent = code;
-                copy.disabled = false;
-                document.getElementById('p2p-connection-label').textContent = 'Waiting for guest…';
-                noticeTimers.schedule('quick', INVITE_TTL, () => fail('Code expired. Host again for a new code.'));
-            } else {
-                const conn = peer.connect(QUICK_PREFIX + code, {
-                    label: 'spotify-p2p', serialization: 'raw', reliable: true,
-                    metadata: { protocol: PROTOCOL_VERSION, sessionId: createSessionId() }
-                });
-                if (conn) attach(conn);
-                else fail(unavailable);
-            }
-        });
-        peer.on('disconnected', () => fail(unavailable));
-        peer.on('error', error => {
-            if (quickPeer !== peer || established) return;
-            if (isHost && error.type === 'unavailable-id' && retries > 0) {
-                startQuick(null, retries - 1);
-            } else if (error.type === 'peer-unavailable') {
-                fail('Code not found or expired. Check with your friend.');
-            } else {
-                fail(unavailable);
-            }
-        });
     }
 
-    // ── Host ──
-
-    async function startHost() {
-        const activeVersion = sessionTracker.begin();
-        clearDisconnectGracePeriod();
-        resetTransport();
-        activeSessionId = createSessionId();
-        remoteProfile = null;
-        guestApproved = false;
-        hostApproved = false;
-        isHost = true;
-        isGuest = false;
-
-        hostPC = new RTCPeerConnection(STUN_SERVERS);
-        const currentHostPC = hostPC;
-
-        hostPC.onicecandidate = () => {};
-        hostPC.onicecandidateerror = (event) => {
-            if (hostPC === currentHostPC) reportIceServerError(event);
-        };
-
-        hostPC.onicegatheringstatechange = () => {
-            if (hostPC === currentHostPC && currentHostPC.iceGatheringState === 'complete') {
-                void updateHostOffer().catch((error) => console.error('SpotifyP2P: Failed to update offer', error));
-            }
-        };
-
-        hostPC.onconnectionstatechange = () => {
-            if (hostPC !== currentHostPC) return;
-            const state = currentHostPC.connectionState;
-            if (state === 'connected') {
-                clearDisconnectGracePeriod();
-                setConnectionState('connected');
-                document.getElementById('p2p-host-session').classList.remove('hidden');
-                showToast('Guest connected!', 'info');
-            } else if (state === 'disconnected' || state === 'failed') {
-                if (state === 'disconnected') setConnectionState('reconnecting');
-                handleConnectionLoss(currentHostPC, () => {
-                    setConnectionState('disconnected');
-                    document.getElementById('p2p-host-session').classList.add('hidden');
-                    showToast('Direct connection failed — generate a new code to reconnect', 'error');
-                });
-            } else if (state === 'connecting') {
-                setConnectionState('connecting');
-            }
-        };
-
-        hostPC.ondatachannel = (e) => {
-            if (hostPC !== currentHostPC) return;
-            setupDataChannel(e.channel);
-        };
-
-        // The host must create the channel before the offer; otherwise there is
-        // nothing in the SDP to negotiate and no usable code is produced.
-        setupDataChannel(hostPC.createDataChannel('spotify-p2p', { ordered: true }));
-
-        const offer = await currentHostPC.createOffer();
-        await currentHostPC.setLocalDescription(offer);
-
-        showHostView();
-        setConnectionState('connecting');
-        const iceComplete = await waitForIceGatheringComplete(currentHostPC);
-        if (!sessionTracker.isCurrent(activeVersion) || hostPC !== currentHostPC) return;
-        if (!iceComplete && !hasIceCandidate(currentHostPC)) {
-            showToast('Connection discovery found no usable network route', 'warning');
+    function startQuick(code = null, friend = null, host = code === null) {
+        if (room && (!host || !room.host || room.pending)) return;
+        if (friend && (!prefs.friends.includes(friend) || !root.crypto?.subtle)) return;
+        if (!host && !friend && !/^[0-9]{6}$/.test(code)) return;
+        if (!room) newRoom(host, 'quick');
+        const link = newLink('quick', friend);
+        if (!link) return;
+        if (host) {
+            $('spotify-p2p-panel').scrollTop = 0;
+            clearInvite();
+            $('invite-hint').textContent = friend ? 'Waiting for saved friend' : 'Share privately with one friend';
+            $('invite').classList.toggle('saved-name', !!friend);
+            $('invite').textContent = '…';
+            $('countdown').textContent = '–:––';
+            visible('copy-pin', !friend);
+            $('copy-pin').disabled = true;
+            visible('invite-box', true);
+            renderRoom();
+        } else {
+            $('pin').value = code || '';
+            setJoining(true);
+            $('quick-status').textContent = 'Connecting to ' + (friend?.name || 'host') + '…';
         }
-        await updateHostOffer();
+        void connectPeer(link, code ?? randomCode());
     }
 
-    async function updateHostOffer() {
-        if (!hostPC || !hostPC.localDescription) return;
-        const peerConnection = hostPC;
-        const encoded = await encode(createSignalEnvelope(peerConnection.localDescription, activeSessionId));
-        if (hostPC !== peerConnection) return;
-        const el = document.getElementById('p2p-host-offer');
-        el.textContent = encoded;
-        document.getElementById('p2p-host-copy').disabled = false;
-        el.title = 'Click to select all';
-        el.onclick = () => {
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            window.getSelection().removeAllRanges();
-            window.getSelection().addRange(range);
+    // Manual pairing uses exactly the same link, approval and playback paths,
+    // but has no PeerJS dependency or signaling socket.
+    function manualConnection(link) {
+        const pc = new RTCPeerConnection(STUN_SERVERS);
+        link.pc = pc;
+        observeConnection(link, pc);
+        pc.onicecandidateerror = event => {
+            if (live(link) && event.errorCode === 701) console.warn('SpotifyP2P: STUN server unreachable', event.url);
         };
+        const attach = channel => {
+            if (!live(link) || link.channel || channel.label !== 'spotify-p2p') return channel.close();
+            link.channel = channel;
+            channel.onopen = () => channelOpened(link);
+            channel.onmessage = event => receive(link, event.data);
+            channel.onclose = () => disconnect(link);
+            channel.onerror = () => recover(link);
+        };
+        if (room.host) attach(pc.createDataChannel('spotify-p2p', { ordered: true }));
+        else pc.ondatachannel = event => attach(event.channel);
+        return pc;
     }
 
-    function copyHostOffer() {
-        const text = document.getElementById('p2p-host-offer').textContent;
-        if (!hostPC || !hostPC.localDescription || text === 'Generating...') {
-            showToast('Your connection code is still being generated', 'warning');
-            return;
+    async function manualDescription(link, description) {
+        if (!live(link)) return;
+        const pc = link.pc;
+        await pc.setLocalDescription(description);
+        if (!live(link)) return;
+        const complete = await waitForIceGatheringComplete(pc);
+        if (!live(link)) return;
+        if (!complete && !hasIceCandidate(pc)) toast('No direct network route was found.', 'warning');
+        return encode(createSignalEnvelope(pc.localDescription, link.id));
+    }
+
+    async function startManualHost() {
+        if (room && (!room.host || room.pending)) return;
+        if (!room) newRoom(true, 'manual');
+        const link = newLink('manual');
+        if (!link) return;
+        $('spotify-p2p-panel').scrollTop = 0;
+        clearInvite();
+        visible('manual-host', true);
+        $('host-offer').textContent = 'Generating…';
+        $('host-copy').disabled = true;
+        $('host-accept').disabled = true;
+        renderRoom();
+        try {
+            const pc = manualConnection(link);
+            const code = await manualDescription(link, await pc.createOffer());
+            if (!live(link)) return;
+            $('host-offer').textContent = code;
+            $('host-copy').disabled = false;
+            $('host-accept').disabled = false;
+        } catch {
+            failLink(link, 'Could not generate a manual invitation.');
         }
-        navigator.clipboard.writeText(text).then(() => {
-            const btn = document.getElementById('p2p-host-copy');
-            btn.textContent = 'Copied!';
-            setTimeout(() => btn.textContent = 'Copy Code', 2000);
-        }).catch(() => {
-            showToast('Failed to copy — try selecting manually', 'error');
-        });
     }
 
     async function acceptAnswer() {
-        const input = document.getElementById('p2p-host-answer');
-        const text = input.value.trim();
-        if (!text) {
-            input.classList.add('error');
-            setTimeout(() => input.classList.remove('error'), 1500);
-            return;
-        }
-
+        const link = room?.pending;
+        if (!link?.pc || link.opened || !room.host) return;
+        $('host-accept').disabled = true;
         try {
-            if (!hostPC) throw new Error('Host session is no longer active');
-            const currentHostPC = hostPC;
-            const { description: answer } = await parseSignal(text, 'answer', activeSessionId);
-            if (hostPC !== currentHostPC) return;
-            await currentHostPC.setRemoteDescription(answer);
-            setConnectionState('connecting');
-            noticeTimers.schedule('connection', CONNECTION_NOTICE_DELAY, () => {
-                showToast('Still connecting — a firewall or NAT may be blocking WebRTC', 'warning');
-            });
-            input.value = '';
-            input.classList.remove('error');
+            const text = $('host-answer').value.trim();
+            const { description } = parseSignalEnvelope(await decode(text), 'answer', link.id);
+            if (!live(link)) return;
+            await link.pc.setRemoteDescription(description);
+            if (!live(link) || link.opened) return;
+            $('host-answer').value = '';
+            $('host-note').textContent = 'Connecting directly…';
+            waitForChannel(link);
         } catch (err) {
-            console.error('SpotifyP2P:', err);
-            input.classList.add('error');
-            setTimeout(() => input.classList.remove('error'), 1500);
-            showToast(getSignalErrorMessage(err), 'error');
+            if (!live(link)) return;
+            $('host-accept').disabled = false;
+            $('host-note').textContent = getSignalErrorMessage(err);
         }
     }
-
-    // ── Guest ──
 
     async function generateAnswer() {
-        const input = document.getElementById('p2p-join-offer');
-        const text = input.value.trim();
-        if (!text) {
-            input.classList.add('error');
-            setTimeout(() => input.classList.remove('error'), 1500);
-            return;
-        }
-
-        const errorEl = document.getElementById('p2p-join-error');
-        const errorText = document.getElementById('p2p-join-error-text');
-        const answerEl = document.getElementById('p2p-join-answer');
-        const copyButton = document.getElementById('p2p-join-copy');
-        errorEl.classList.add('hidden');
-        answerEl.textContent = '';
-        answerEl.classList.add('hidden');
-        copyButton.classList.add('hidden');
-        const activeVersion = sessionTracker.begin();
-
+        if (room?.host) return;
+        const text = $('join-offer').value.trim();
+        newRoom(false, 'manual');
+        view('join');
+        $('join-offer').value = text;
+        $('join-connect').disabled = true;
+        const link = newLink('manual');
         try {
-            clearDisconnectGracePeriod();
-            resetTransport();
-            activeSessionId = null;
-            isGuest = true;
-            isHost = false;
-            hostApproved = false;
-
-            guestPC = new RTCPeerConnection(STUN_SERVERS);
-            const currentGuestPC = guestPC;
-            guestPC.onicecandidateerror = (event) => {
-                if (guestPC === currentGuestPC) reportIceServerError(event);
-            };
-
-            guestPC.onconnectionstatechange = () => {
-                if (guestPC !== currentGuestPC) return;
-                const state = currentGuestPC.connectionState;
-                if (state === 'connected') {
-                    clearDisconnectGracePeriod();
-                } else if (state === 'disconnected' || state === 'failed') {
-                    if (state === 'disconnected') setGuestConnectionStatus('Reconnecting...', 'connecting');
-                    handleConnectionLoss(currentGuestPC, () => {
-                        showToast('Direct connection failed — ask the host for a new code', 'error');
-                        prepareGuestReconnect();
-                    });
-                }
-            };
-
-            guestPC.ondatachannel = (e) => {
-                if (guestPC !== currentGuestPC) return;
-                setupDataChannel(e.channel);
-            };
-
-            const parsedOffer = await parseSignal(text, 'offer');
-            activeSessionId = parsedOffer.sessionId;
-            const offer = parsedOffer.description;
-            await currentGuestPC.setRemoteDescription(offer);
-
-            const answer = await currentGuestPC.createAnswer();
-            await currentGuestPC.setLocalDescription(answer);
-
-            const iceComplete = await waitForIceGatheringComplete(currentGuestPC);
-            if (!sessionTracker.isCurrent(activeVersion) || guestPC !== currentGuestPC) return;
-            if (!iceComplete && !hasIceCandidate(currentGuestPC)) {
-                showToast('Connection discovery found no usable network route', 'warning');
-            }
-
-            const encoded = await encode(createSignalEnvelope(currentGuestPC.localDescription, activeSessionId));
-            answerEl.textContent = encoded;
-            answerEl.classList.remove('hidden');
-            copyButton.classList.remove('hidden');
-            input.classList.remove('error');
-
-            copyButton.onclick = copyJoinAnswer;
-            noticeTimers.schedule('connection', CONNECTION_NOTICE_DELAY, () => {
-                showToast('Still waiting — confirm the host accepted your latest response code', 'warning');
+            const parsed = parseSignalEnvelope(await decode(text), 'offer');
+            if (!live(link)) return;
+            link.id = parsed.sessionId;
+            const pc = manualConnection(link);
+            await pc.setRemoteDescription(parsed.description);
+            if (!live(link)) return;
+            const code = await manualDescription(link, await pc.createAnswer());
+            if (!live(link)) return;
+            $('join-answer').textContent = code;
+            visible('join-response', true);
+            $('join-connect').disabled = false;
+            link.timers.schedule('manual-notice', CONNECT_TIMEOUT, () => {
+                $('join-error-text').textContent = 'Still waiting for the host to accept this response.';
             });
-
-        } catch (err) {
-            if (!sessionTracker.isCurrent(activeVersion)) return;
-            resetTransport();
-            activeSessionId = null;
-            isGuest = false;
-            hostApproved = false;
-            console.error('SpotifyP2P:', err);
-            input.classList.add('error');
-            setTimeout(() => input.classList.remove('error'), 1500);
-            errorText.textContent = getSignalErrorMessage(err);
-            errorEl.classList.remove('hidden');
+        } catch (error) {
+            if (!live(link)) return;
+            failLink(link, getSignalErrorMessage(error));
         }
     }
 
-    function copyJoinAnswer() {
-        const text = document.getElementById('p2p-join-answer').textContent;
-        if (!guestPC || !guestPC.localDescription || !text) {
-            showToast('Your response code is still being generated', 'warning');
-            return;
+    // src/panel.js
+    const $ = id => document.getElementById(id === 'spotify-p2p-panel' ? id : 'p2p-' + id);
+    const visible = (id, show) => { $(id).hidden = !show; };
+    let toastTimer;
+
+    function element(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+    }
+
+    function button(label, action, style = 'compact', title = '') {
+        const node = element('button', style, label);
+        node.type = 'button';
+        node.onclick = action;
+        if (title) {
+            node.title = title;
+            node.setAttribute('aria-label', title);
         }
-        navigator.clipboard.writeText(text).then(() => {
-            const btn = document.getElementById('p2p-join-copy');
-            btn.textContent = 'Copied!';
-            setTimeout(() => btn.textContent = 'Copy Response', 2000);
-        }).catch(() => {
-            showToast('Failed to copy — try selecting manually', 'error');
-        });
+        return node;
     }
 
-    // ── Data Channel ──
+    function toast(text, style = '') {
+        clearTimeout(toastTimer);
+        $('toast')?.remove();
+        const node = element('div', style, text);
+        node.id = 'p2p-toast';
+        if ($('spotify-p2p-panel').classList.contains('open')) node.classList.add('beside');
 
-    function setupDataChannel(channel) {
-        const channelIsUnexpected = channel.label !== 'spotify-p2p'
-            || (dataChannel !== null && dataChannel !== channel);
-        if (channelIsUnexpected) {
-            channel.close();
-            return;
-        }
-        dataChannel = channel;
-
-        channel.onopen = () => {
-            if (dataChannel !== channel) return;
-            clearDisconnectGracePeriod();
-            noticeTimers.clear('connection');
-            console.log('SpotifyP2P: Channel open');
-
-            if (isHost) {
-                setConnectionState('connected');
-            } else {
-                sendData({ type: 'profile', profile: getProfile() });
-                setConnectionState('connected');
-                showSessionView();
-                setGuestConnectionStatus('Waiting for host approval', 'connecting');
-                document.getElementById('p2p-sync-btn').disabled = true;
-                document.getElementById('p2p-session-reconnect').classList.add('hidden');
-                noticeTimers.schedule('approval', APPROVAL_NOTICE_DELAY, () => {
-                    setGuestConnectionStatus('Connected — still waiting for host approval', 'connecting');
-                });
-            }
-        };
-
-        channel.onmessage = (e) => {
-            if (dataChannel !== channel) return;
-            try {
-                if (typeof e.data !== 'string' || e.data.length > MAX_DATA_MESSAGE_LENGTH) {
-                    throw new Error('Peer message is empty, binary, or too large');
-                }
-                const data = JSON.parse(e.data);
-                const validated = validatePeerMessage(data, isHost ? 'host' : 'guest', activeSessionId);
-                if (!validated) throw new Error('Peer message failed validation');
-                if (isHost) handleHostMessage(validated);
-                else handleGuestMessage(validated);
-            } catch(err) {
-                console.error('SpotifyP2P: Bad message', err);
-            }
-        };
-
-        channel.onclose = () => {
-            if (dataChannel !== channel) return;
-            console.log('SpotifyP2P: Channel closed');
-            stopHeartbeat();
-            noticeTimers.clear('approval');
-            setConnectionState('disconnected');
-            if (!isHost) {
-                showToast('Disconnected from host', 'error');
-                prepareGuestReconnect();
-            } else {
-                showToast('Guest disconnected', 'error');
-                document.getElementById('p2p-host-session').classList.add('hidden');
-            }
-        };
-
-        channel.onerror = (e) => {
-            if (dataChannel !== channel) return;
-            console.error('SpotifyP2P: Channel error', e);
-        };
+        node.setAttribute('role', 'status');
+        document.body.append(node);
+        toastTimer = setTimeout(() => node.remove(), 3000);
     }
 
-    const HOST_CONTROL_HANDLERS = Object.freeze({
-        play: () => Spicetify.Player.play(),
-        pause: () => Spicetify.Player.pause(),
-        next: () => Spicetify.Player.next(),
-        prev: () => Spicetify.Player.back(),
-        'play-uri': (data) => Spicetify.Player.playUri(data.uri),
-        seek: (data) => {
-            const duration = Spicetify.Player.getDuration?.();
-            Spicetify.Player.seek(Number.isFinite(duration) ? Math.min(data.pos, duration) : data.pos);
-        }
-    });
-
-    async function applyHostControl(data) {
-        const activeVersion = sessionTracker.value();
-        const pendingControl = {};
-        pendingHostControls.add(pendingControl);
-        try {
-            await HOST_CONTROL_HANDLERS[data.action](data);
-            if (!sessionTracker.isCurrent(activeVersion) || !isHost || !guestApproved) return;
-            noticeTimers.schedule('control-sync', HOST_CONTROL_SYNC_DELAY, broadcastState);
-        } finally {
-            pendingHostControls.delete(pendingControl);
-        }
+    function view(name) {
+        for (const id of ['home', 'host', 'join', 'session']) visible(id, id === name);
+        visible('host-leave', name === 'host');
+        visible('session-leave', name === 'session');
+        $('spotify-p2p-panel').scrollTop = 0;
     }
 
-    const HOST_MESSAGE_HANDLERS = Object.freeze({
-        profile: (data) => {
-            if (guestApproved) return;
-            remoteProfile = data.profile;
-            updateGuestDisplay();
-            document.getElementById('p2p-host-approval').classList.remove('hidden');
-            showToast(`${remoteProfile.name} wants to join`, 'info');
-        },
-        control: (data) => {
-            if (!guestApproved) return;
-            const now = performance.now();
-            if (now - lastRemoteControlAt < CONTROL_COOLDOWN) return;
-            lastRemoteControlAt = now;
-            void applyHostControl(data).catch((error) => {
-                console.error('SpotifyP2P: Guest control failed', error);
-            });
-        },
-        'request-sync': () => guestApproved && broadcastState()
-    });
-
-    const GUEST_MESSAGE_HANDLERS = Object.freeze({
-        sync: (data) => hostApproved && applyState(data.state),
-        profile: (data) => {
-            remoteProfile = data.profile;
-            updateGuestDisplay();
-        },
-        approved: () => {
-            hostApproved = true;
-            noticeTimers.clear('approval');
-            setGuestConnectionStatus('Connected to host', 'connected');
-            document.getElementById('p2p-sync-btn').disabled = false;
-            showToast('Host approved this session', 'info');
-        }
-    });
-
-    function handleHostMessage(data) {
-        HOST_MESSAGE_HANDLERS[data.type](data);
+    function setJoining(busy) {
+        for (const id of ['quick-host', 'pin', 'quick-join', 'name']) $(id).disabled = busy;
+        visible('cancel', busy);
+        visible('advanced', !busy);
+        visible('friends', !busy && !!prefs.friends.length);
     }
 
-    function handleGuestMessage(data) {
-        GUEST_MESSAGE_HANDLERS[data.type](data);
+    function clearInvite() {
+        visible('invite-box', false);
+        visible('manual-host', false);
+        visible('cancel-invite', false);
+        $('host-answer').value = '';
+        for (const id of ['host-note', 'host-offer', 'invite', 'countdown']) $(id).textContent = '';
+        $('more-invites').open = false;
     }
 
-    function normalizeProfile(profile) {
-        return {
-            name: typeof profile?.name === 'string' && profile.name.trim()
-                ? profile.name.trim().slice(0, MAX_PROFILE_NAME_LENGTH)
-                : 'Unknown',
-            image: typeof profile?.image === 'string' && profile.image.length <= MAX_METADATA_LENGTH
-                ? profile.image
-                : null
-        };
-    }
-
-    function updateGuestDisplay() {
-        const el = document.getElementById(isHost ? 'p2p-host-guests' : 'p2p-peer-info');
-        if (!el || !remoteProfile) return;
-        el.replaceChildren();
-        const peer = document.createElement('div');
-        peer.className = 'p2p-peer';
-        if (typeof remoteProfile.image === 'string' && remoteProfile.image.startsWith('https://i.scdn.co/')) {
-            const image = document.createElement('img');
-            image.className = 'p2p-avatar';
-            image.src = remoteProfile.image;
-            image.alt = '';
-            peer.appendChild(image);
-        } else {
-            const avatar = document.createElement('div');
-            avatar.className = 'p2p-avatar';
-            peer.appendChild(avatar);
-        }
-        const name = document.createElement('span');
-        name.className = 'p2p-peer-name';
-        name.textContent = typeof remoteProfile.name === 'string' ? remoteProfile.name : 'Unknown';
-        peer.appendChild(name);
-        el.appendChild(peer);
-    }
-
-    // ── Sync ──
-
-    function manualSync() {
-        if (isHost) {
-            if (!guestApproved) {
-                showToast('Approve the guest before syncing', 'warning');
-                return;
-            }
-            broadcastState();
-            showToast('Synced all listeners', 'info');
-        } else {
-            if (!hostApproved) {
-                showToast('Waiting for host approval', 'warning');
-                return;
-            }
-            sendData({ type: 'request-sync' });
-            showToast('Sync requested', 'info');
-        }
-    }
-
-    // ── Leave ──
-
-    function leave() {
-        sessionTracker.invalidate();
-        stopHeartbeat();
-        clearDisconnectGracePeriod();
-        resetTransport();
-        activeSessionId = null;
-        blockedPlaybackUri = null;
-        blockedPlaybackUntil = 0;
-        guestProgressSample = null;
-        suppressGuestPlaybackUntil = 0;
-        remoteProfile = null;
-        pendingState = null;
-        guestApproved = false;
-        hostApproved = false;
-        isHost = false;
-        isGuest = false;
-        setConnectionState('disconnected');
-        if (!document.getElementById('spotify-p2p-container')) return;
-        showHome();
+    function resetPanel() {
+        view('home');
+        clearInvite();
         setJoining(false);
-        document.getElementById('p2p-pin').value = '';
-        document.getElementById('p2p-quick-status').textContent = '';
-        document.getElementById('p2p-invite').textContent = '';
-        document.getElementById('p2p-invite-box').classList.add('hidden');
-        document.getElementById('p2p-manual-host').classList.remove('hidden');
-        document.getElementById('p2p-host-guests').replaceChildren();
-        document.getElementById('p2p-host-now-playing').replaceChildren();
-
-        document.getElementById('p2p-host-session')?.classList.add('hidden');
-        document.getElementById('p2p-host-offer').textContent = 'Generating...';
-        document.getElementById('p2p-host-copy').disabled = true;
-        document.getElementById('p2p-host-answer').value = '';
-        document.getElementById('p2p-join-offer').value = '';
-        document.getElementById('p2p-join-answer').textContent = '';
-        document.getElementById('p2p-join-answer').classList.add('hidden');
-        document.getElementById('p2p-join-copy').classList.add('hidden');
-        document.getElementById('p2p-join-error').classList.add('hidden');
-        document.getElementById('p2p-session-reconnect').classList.add('hidden');
-        document.getElementById('p2p-host-approval').classList.add('hidden');
-        document.getElementById('p2p-host-sync').disabled = true;
-        document.getElementById('p2p-sync-btn').disabled = false;
-        setGuestConnectionStatus('Connected to host', 'connected');
-        document.getElementById('p2p-now-playing').classList.add('hidden');
-        document.getElementById('p2p-peer-info').innerHTML = '';
+        for (const id of ['pin', 'join-offer', 'queue-input']) $(id).value = '';
+        for (const id of ['join-answer', 'quick-status', 'join-error-text', 'connection-label2', 'listeners',
+            'peer-info', 'host-guests', 'queue-list', 'now-playing', 'host-now-playing']) $(id).replaceChildren();
+        for (const id of ['host-approval', 'join-response', 'session-reconnect', 'controls',
+            'now-playing', 'host-now-playing']) visible(id, false);
+        $('sync-btn').disabled = true;
+        $('session-reconnect').onclick = null;
+        $('join-connect').disabled = false;
+        $('name').value = prefs.name;
+        $('version').textContent = 'Protocol ' + PROTOCOL_VERSION;
+        renderFriends();
     }
 
-    // ── Init ──
+    function renderFriends() {
+        const hosting = room?.host;
+        const container = hosting ? $('saved-invites') : $('friend-list');
+        container.replaceChildren();
+        if (!hosting) visible('friends', !!prefs.friends.length);
+        for (const friend of prefs.friends) {
+            if (hosting && [...room.links].some(link => link.friend === friend)) continue;
+            const row = element('div', 'row friend');
+            const name = element('strong', '', friend.name);
+            row.append(name);
+            if (root.crypto?.subtle) {
+                row.append(button(hosting ? 'Invite' : 'Host', () => startQuick(null, friend)));
+                if (!hosting) row.append(button('Join', () => startQuick(null, friend, false)));
+            }
+            if (!hosting) {
+                row.append(button('✎', () => {
+                    const input = element('input');
+                    input.type = 'text';
+                    input.value = friend.name;
+                    input.maxLength = 32;
+                    input.setAttribute('aria-label', 'Local friend name');
+                    const save = () => {
+                        const before = friend.name;
+                        friend.name = cleanName(input.value, before);
+                        if (!persistPrefs()) friend.name = before;
+                        renderFriends();
+                    };
+                    input.onkeydown = e => {
+                        if (e.key === 'Enter') save();
+                        if (e.key === 'Escape') renderFriends();
+                    };
+                    row.replaceChildren(input, button('Save', save), button('Cancel', renderFriends));
+                    input.focus();
+                    input.select();
+                }, 'icon', 'Rename ' + friend.name));
+                row.append(button('×', () => {
+                    row.replaceChildren(name, button('Forget', () => forget(friend)), button('Cancel', renderFriends));
+                }, 'icon', 'Forget ' + friend.name));
+            }
+            container.append(row);
+        }
+    }
 
+    function renderQuality(link) {
+        const node = link.quality;
+        if (!node) return;
+        const { rtt, drift } = link;
+        if (link.recovering) {
+            node.textContent = 'Reconnecting…';
+            node.dataset.level = 'warn';
+            return;
+        }
+        const latency = rtt == null ? 'Measuring…' : rtt + ' ms round trip';
+        let difference = 'Waiting for playback';
+        if (drift === 0) difference = 'In sync';
+        else if (drift !== null) difference = (link.owner.host ? '' : 'You’re ') +
+            Math.abs(drift) + ' ms ' + (drift > 0 ? 'ahead' : 'behind');
+        node.textContent = latency + ' · ' + difference;
+        node.dataset.level = rtt == null || drift == null ? '' :
+            (rtt > 300 || Math.abs(drift) > DRIFT_THRESHOLD) ? 'warn' : 'ok';
+        node.title = 'Estimated guest position relative to host, sampled before correction.';
+    }
+
+    function peerCard(link) {
+        const card = element('div', 'peer');
+        const name = element('strong', '', link.profile.name);
+        card.append(name);
+        if (link.friend) card.append(element('span', 'muted', ' · Saved as ' + link.friend.name));
+        link.quality = element('div', 'quality');
+        card.append(link.quality);
+        renderQuality(link);
+        const actions = element('div', 'row');
+        if (!link.friend && !link.recovering && root.crypto?.subtle) {
+            if (link.incomingKey) {
+                card.append(element('p', 'small', 'Save this pairing on both devices? Repeat invites use a private ID visible to PeerJS.'));
+                actions.append(button('Save friend', () => respondToSave(link, true), 'compact primary'),
+                    button('Decline', () => respondToSave(link, false)));
+            } else if (link.outgoingKey) {
+                card.append(element('p', 'small', 'Waiting for your friend to save…'));
+            } else {
+                actions.append(button('Remember', () => requestSave(link), 'compact', 'Remember ' + link.profile.name));
+            }
+        }
+        if (room.host) {
+            actions.append(button('Remove', () => failLink(link, link.profile.name + ' removed.'), 'compact',
+                'Remove ' + link.profile.name));
+        }
+        card.append(actions);
+        return card;
+    }
+
+    function renderListeners() {
+        const names = room?.listeners || [];
+        $('listeners').textContent = names.length > 1 ? 'Guests · ' + names.join(', ') : '';
+    }
+
+    function renderRoom() {
+        if (!room) return;
+        const { host, pending } = room;
+        const approved = [...room.links].filter(link => link.approved);
+        const listening = hasListeners();
+        if (host) {
+            $('connection-label').textContent = approved.length ? approved.length + ' / ' + MAX_GUESTS + ' guests' :
+                pending?.profile ? 'Approval needed' : pending ? 'Waiting for guest' : 'Ready to invite';
+            const review = pending?.profile && pending.verified;
+            visible('host-approval', !!review);
+            visible('cancel-invite', pending && !review && (!!approved.length || room.hadGuests));
+            if (review) {
+                $('request-name').textContent = pending.profile.name;
+                $('request-info').textContent = pending.friend
+                    ? 'Saved pairing verified · ' + pending.friend.name
+                    : 'Names are unverified. Check with your friend first.';
+                $('host-approve').disabled = pending.recovering;
+            }
+            $('host-guests').replaceChildren(...approved.map(peerCard));
+            const canInvite = !pending && room.links.size < MAX_GUESTS;
+            visible('host-reconnect', canInvite);
+            visible('more-invites', canInvite);
+            $('host-reconnect').textContent = room.mode === 'manual' ? 'Invite manually' : 'Invite a friend';
+            $('alternate').textContent = room.mode === 'manual' ? 'Use a six-digit code' : 'Use manual codes';
+            $('host-sync').disabled = !listening;
+            visible('host-sync', approved.length > 0);
+            visible('host-session', canInvite || !!approved.length);
+            renderFriends();
+        } else {
+            const link = hostLink();
+            $('connection-label2').textContent = link?.recovering ? 'Reconnecting…' :
+                listening ? 'Connected directly to host' :
+                link?.verified ? 'Waiting for host approval' : 'Verifying saved pairing…';
+            $('sync-btn').disabled = !listening;
+            $('peer-info').replaceChildren(...approved.map(peerCard));
+        }
+        visible('controls', !!approved.length);
+        if (approved.length) {
+            refreshVolume();
+            renderQueue();
+        }
+    }
+
+    function trackInfo(item) {
+        const info = element('div', 'item');
+        const title = item.name || item.uri;
+        const name = element('strong', '', title);
+        name.title = title;
+        info.append(name, element('span', 'muted', item.artist || ''));
+        return info;
+    }
+
+    function renderTrack(state, host) {
+        const id = host ? 'host-now-playing' : 'now-playing';
+        const node = $(id);
+        visible(id, !!state?.uri);
+        const key = JSON.stringify([state?.uri, state?.name, state?.artist, state?.playing]);
+        if (node.dataset.key === key && node.childElementCount) return;
+        node.dataset.key = key;
+        node.replaceChildren();
+        if (state?.uri) node.append(element('div', 'small', state.playing ? 'Now playing' : 'Paused'), trackInfo(state));
+    }
+
+    function renderQueue() {
+        const queue = room?.queue;
+        visible('queue', !!queue);
+        if (!queue) return;
+        const active = room.host || ready(hostLink());
+        visible('skip', queue.items.length > 0);
+        $('skip').disabled = !active;
+        $('queue-count').textContent = queue.items.length + (queue.more ? '+' : '');
+        $('queue-add').disabled = $('queue-input').disabled = !canQueue();
+        $('queue-hint').textContent = !queue.canAdd ? 'Queue unavailable on the host. Start a track or update Spicetify.' :
+            queue.items.length >= MAX_QUEUE ? 'Showing the first ' + MAX_QUEUE + ' items. Wait for space to add more.' :
+            'Host’s manually queued tracks. Paste a link or right-click a song in Spotify.';
+        const list = $('queue-list');
+        list.replaceChildren();
+        for (const [index, item] of queue.items.entries()) {
+            const row = element('li', 'row');
+            row.append(element('span', 'muted', String(index + 1)), trackInfo(item));
+            if (queue.canMove) {
+                for (const direction of [-1, 1]) {
+                    const move = button(direction === -1 ? '↑' : '↓', () => {
+                        submitEdit({ action: 'move', revision: queue.revision, index, direction });
+                    }, 'icon', 'Move ' + item.name + (direction === -1 ? ' up' : ' down'));
+                    move.disabled = !active || !queue.items[index + direction];
+                    row.append(move);
+                }
+            }
+            list.append(row);
+        }
+    }
+
+    async function copyCode(id) {
+        const code = $(id).textContent;
+        if (!code) return;
+        try {
+            await navigator.clipboard.writeText(code);
+            toast('Code copied.');
+        } catch {
+            toast('Select the code to copy it manually.', 'warning');
+        }
+    }
+
+    function chooseInvite(manual) {
+        if (manual) void startManualHost();
+        else startQuick();
+    }
+
+    function togglePanel() {
+        const panel = $('spotify-p2p-panel');
+        const opened = panel.classList.toggle('open');
+        panel.inert = !opened;
+        topbarButton?.element?.setAttribute('aria-expanded', String(opened));
+        if (opened && room?.pending?.expiresAt && !room.pending.opened) tickInvite(room.pending);
+        if (opened && room) refreshVolume();
+    }
+
+    function createUI() {
+        const style = element('style');
+        style.id = 'spotify-p2p-styles';
+        style.textContent = PANEL_CSS;
+        const container = element('div');
+        container.id = 'spotify-p2p-container';
+        container.innerHTML = PANEL_HTML;
+        document.head.append(style);
+        document.body.append(container);
+        $('close').onclick = togglePanel;
+        $('spotify-p2p-panel').onkeydown = event => {
+            if (event.key === 'Escape' && event.target.tagName !== 'INPUT') togglePanel();
+            event.stopPropagation();
+        };
+        $('name').oninput = event => {
+            prefs.name = cleanName(event.target.value, '').slice(0, 32);
+            persistPrefs();
+        };
+        $('quick-host').onclick = () => startQuick();
+        $('quick-form').onsubmit = event => {
+            event.preventDefault();
+            if (!room) startQuick($('pin').value);
+        };
+        for (const id of ['cancel', 'host-leave', 'session-leave', 'join-back']) $(id).onclick = leave;
+        $('cancel-invite').onclick = cancelInvite;
+        $('copy-pin').onclick = () => copyCode('invite');
+        $('host-btn').onclick = startManualHost;
+        $('join-btn').onclick = () => view('join');
+        $('host-copy').onclick = () => copyCode('host-offer');
+        $('host-accept').onclick = acceptAnswer;
+        $('host-reconnect').onclick = () => chooseInvite(room.mode === 'manual');
+        $('alternate').onclick = () => chooseInvite(room.mode !== 'manual');
+        $('host-sync').onclick = $('sync-btn').onclick = manualSync;
+        $('host-approve').onclick = approve;
+        $('host-reject').onclick = cancelInvite;
+        $('join-connect').onclick = generateAnswer;
+        $('join-copy').onclick = () => copyCode('join-answer');
+        $('volume').oninput = event => {
+            $('volume-value').textContent = event.target.value + '%';
+            Spicetify.Player.setVolume(Number(event.target.value) / 100);
+        };
+        $('skip').onclick = skipToNext;
+        $('queue-form').onsubmit = event => {
+            event.preventDefault();
+            addSharedTrack(parseQueueInput($('queue-input').value));
+        };
+        resetPanel();
+    }
+
+    // src/main.js
     function mountTopbarButton() {
         const icon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>';
         topbarButton = new Spicetify.Topbar.Button('SpotifyP2P', icon, togglePanel, false, true);
         topbarButton.element.id = 'spotify-p2p-topbar-toggle';
     }
 
+    let topbarButton;
+    let menuItem;
+    let queueEvents;
+    let disposed = false;
+    let initTimer;
+    const playerEvents = { songchange: onTrackChange, onplaypause: onPlayPause, onprogress: onProgress };
+
     function dispose() {
-        Spicetify.Player.removeEventListener('songchange', requestGuestTrack);
-        Spicetify.Player.removeEventListener('onplaypause', requestGuestPlayPause);
-        Spicetify.Player.removeEventListener('onprogress', requestGuestSeek);
-        leave();
+        disposed = true;
+        clearTimeout(initTimer);
+        clearTimeout(toastTimer);
+        endRoom();
+        for (const [event, handler] of Object.entries(playerEvents)) {
+            root.Spicetify?.Player?.removeEventListener?.(event, handler);
+        }
+        queueEvents?.removeListener?.('queue_update', onQueueUpdate);
+        menuItem?.deregister?.();
         topbarButton?.tippy?.destroy?.();
         topbarButton?.element?.remove();
-        topbarButton = null;
-        document.getElementById('spotify-p2p-container')?.remove();
-        document.getElementById('spotify-p2p-styles')?.remove();
-        document.getElementById('spotify-p2p-fallback-toggle')?.remove();
-        document.getElementById('p2p-toast')?.remove();
+        for (const id of ['spotify-p2p-container', 'spotify-p2p-styles', 'p2p-toast']) {
+            document.getElementById(id)?.remove();
+        }
     }
 
-    function waitForSpicetify() {
-        return new Promise((resolve) => {
-            const check = () => {
-                if (globalThis.Spicetify?.Player && globalThis.Spicetify?.Platform && globalThis.Spicetify?.Topbar) resolve();
-                else setTimeout(check, 100);
-            };
-            check();
-        });
-    }
-
-    async function init() {
-        await waitForSpicetify();
-        loadStyles();
+    function init() {
+        if (disposed) return;
+        if (!root.Spicetify?.Player || !Spicetify.Platform || !Spicetify.Topbar?.Button || !document.body) {
+            initTimer = setTimeout(init, 100);
+            return;
+        }
+        prefs = readPrefs();
         createUI();
-
         mountTopbarButton();
-        Spicetify.Player.addEventListener('songchange', requestGuestTrack);
-        Spicetify.Player.addEventListener('onplaypause', requestGuestPlayPause);
-        Spicetify.Player.addEventListener('onprogress', requestGuestSeek);
-        console.log('SpotifyP2P: topbar button added');
-
-        console.log('SpotifyP2P: Extension loaded');
+        for (const [event, handler] of Object.entries(playerEvents)) Spicetify.Player.addEventListener(event, handler);
+        queueEvents = Spicetify.Platform.PlayerAPI?._events;
+        queueEvents?.addListener?.('queue_update', onQueueUpdate);
+        if (Spicetify.ContextMenu?.Item) {
+            menuItem = new Spicetify.ContextMenu.Item('Add to shared queue',
+                uris => addSharedTrack(uris[0]),
+                uris => canQueue() && uris?.length === 1 && validQueueUri(uris[0]), 'addToQueue');
+            menuItem.register();
+        }
     }
 
     if (isCommonJS) {
         module.exports = {
-            PROTOCOL_VERSION,
-            ProtocolError,
-            createPeerMessage,
-            createSessionTracker,
-            createTimerRegistry,
-            createSessionId,
-            createSignalEnvelope,
-            decode,
-            encode,
-            getSignalErrorMessage,
-            hasIceCandidate,
-            isFinitePosition,
-            isPlayableSpotifyUri,
-            normalizeProfile,
-            parseSignalEnvelope,
-            validateControlMessage,
-            validatePeerMessage,
-            validateSyncState
+            PROTOCOL_VERSION, ProtocolError, createPeerMessage, createSessionTracker,
+            createTimerRegistry, createSessionId, createSignalEnvelope, decode, encode,
+            getSignalErrorMessage, hasIceCandidate, isFinitePosition, isPlayableSpotifyUri,
+            normalizeProfile, parseSignalEnvelope, validateControlMessage, validatePeerMessage,
+            validateSyncState, validateQueueEdit, validateQueueSnapshot, parseQueueInput,
+            targetPosition, shouldCorrect, timeLeft, median, DRIFT_THRESHOLD, MAX_QUEUE, MAX_GUESTS
         };
         return;
     }
 
     root[EXTENSION_KEY] = { dispose };
-    void init().catch((error) => console.error('SpotifyP2P: Extension failed to initialize', error));
-    // BEGIN bundled PeerJS 1.5.5 (generated by npm run bundle)
+    init();
+
+    // Bundled PeerJS 1.5.5
     /* peerjs/LICENSE
 Copyright (c) 2015 Michelle Bu and Eric Zhang, http://peerjs.com
 
@@ -1855,5 +2330,4 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
     isUnifiedPlanSupported:${this.isUnifiedPlanSupported()}`}constructor(){this.isIOS="undefined"!=typeof navigator&&["iPad","iPhone","iPod"].includes(navigator.platform),this.supportedBrowsers=["firefox","chrome","safari"],this.minFirefoxVersion=59,this.minChromeVersion=72,this.minSafariVersion=605}},el=e=>!e||/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(e),eh=()=>Math.random().toString(36).slice(2),eu={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"},ef=new class extends n{noop(){}blobToArrayBuffer(e,t){let n=new FileReader;return n.onload=function(e){e.target&&t(e.target.result)},n.readAsArrayBuffer(e),n}binaryStringToArrayBuffer(e){let t=new Uint8Array(e.length);for(let n=0;n<e.length;n++)t[n]=255&e.charCodeAt(n);return t.buffer}isSecure(){return"https:"===location.protocol}constructor(...e){super(...e),this.CLOUD_HOST="0.peerjs.com",this.CLOUD_PORT=443,this.chunkedBrowsers={Chrome:1,chrome:1},this.defaultConfig=eu,this.browser=ed.getBrowser(),this.browserVersion=ed.getVersion(),this.pack=s,this.unpack=i,this.supports=function(){let e,t={browser:ed.isBrowserSupported(),webRTC:ed.isWebRTCSupported(),audioVideo:!1,data:!1,binaryBlob:!1,reliable:!1};if(!t.webRTC)return t;try{let n;e=new RTCPeerConnection(eu),t.audioVideo=!0;try{n=e.createDataChannel("_PEERJSTEST",{ordered:!0}),t.data=!0,t.reliable=!!n.ordered;try{n.binaryType="blob",t.binaryBlob=!ed.isIOS}catch(e){}}catch(e){}finally{n&&n.close()}}catch(e){}finally{e&&e.close()}return t}(),this.validateId=el,this.randomToken=eh}};"use strict";var em=new class{get logLevel(){return this._logLevel}set logLevel(e){this._logLevel=e}log(...e){this._logLevel>=3&&this._print(3,...e)}warn(...e){this._logLevel>=2&&this._print(2,...e)}error(...e){this._logLevel>=1&&this._print(1,...e)}setLogFunction(e){this._print=e}_print(e,...t){let n=["PeerJS: ",...t];for(let e in n)n[e]instanceof Error&&(n[e]="("+n[e].name+") "+n[e].message);e>=3?console.log(...n):e>=2?console.warn("WARNING",...n):e>=1&&console.error("ERROR",...n)}constructor(){this._logLevel=0}},e_={},eg=Object.prototype.hasOwnProperty,ey="~";function eC(){}function ev(e,t,n){this.fn=e,this.context=t,this.once=n||!1}function eb(e,t,n,r,i){if("function"!=typeof n)throw TypeError("The listener must be a function");var s=new ev(n,r||e,i),o=ey?ey+t:t;return e._events[o]?e._events[o].fn?e._events[o]=[e._events[o],s]:e._events[o].push(s):(e._events[o]=s,e._eventsCount++),e}function eT(e,t){0==--e._eventsCount?e._events=new eC:delete e._events[t]}function eS(){this._events=new eC,this._eventsCount=0}Object.create&&(eC.prototype=Object.create(null),new eC().__proto__||(ey=!1)),eS.prototype.eventNames=function(){var e,t,n=[];if(0===this._eventsCount)return n;for(t in e=this._events)eg.call(e,t)&&n.push(ey?t.slice(1):t);return Object.getOwnPropertySymbols?n.concat(Object.getOwnPropertySymbols(e)):n},eS.prototype.listeners=function(e){var t=ey?ey+e:e,n=this._events[t];if(!n)return[];if(n.fn)return[n.fn];for(var r=0,i=n.length,s=Array(i);r<i;r++)s[r]=n[r].fn;return s},eS.prototype.listenerCount=function(e){var t=ey?ey+e:e,n=this._events[t];return n?n.fn?1:n.length:0},eS.prototype.emit=function(e,t,n,r,i,s){var o=ey?ey+e:e;if(!this._events[o])return!1;var a,c,p=this._events[o],d=arguments.length;if(p.fn){switch(p.once&&this.removeListener(e,p.fn,void 0,!0),d){case 1:return p.fn.call(p.context),!0;case 2:return p.fn.call(p.context,t),!0;case 3:return p.fn.call(p.context,t,n),!0;case 4:return p.fn.call(p.context,t,n,r),!0;case 5:return p.fn.call(p.context,t,n,r,i),!0;case 6:return p.fn.call(p.context,t,n,r,i,s),!0}for(c=1,a=Array(d-1);c<d;c++)a[c-1]=arguments[c];p.fn.apply(p.context,a)}else{var l,h=p.length;for(c=0;c<h;c++)switch(p[c].once&&this.removeListener(e,p[c].fn,void 0,!0),d){case 1:p[c].fn.call(p[c].context);break;case 2:p[c].fn.call(p[c].context,t);break;case 3:p[c].fn.call(p[c].context,t,n);break;case 4:p[c].fn.call(p[c].context,t,n,r);break;default:if(!a)for(l=1,a=Array(d-1);l<d;l++)a[l-1]=arguments[l];p[c].fn.apply(p[c].context,a)}}return!0},eS.prototype.on=function(e,t,n){return eb(this,e,t,n,!1)},eS.prototype.once=function(e,t,n){return eb(this,e,t,n,!0)},eS.prototype.removeListener=function(e,t,n,r){var i=ey?ey+e:e;if(!this._events[i])return this;if(!t)return eT(this,i),this;var s=this._events[i];if(s.fn)s.fn!==t||r&&!s.once||n&&s.context!==n||eT(this,i);else{for(var o=0,a=[],c=s.length;o<c;o++)(s[o].fn!==t||r&&!s[o].once||n&&s[o].context!==n)&&a.push(s[o]);a.length?this._events[i]=1===a.length?a[0]:a:eT(this,i)}return this},eS.prototype.removeAllListeners=function(e){var t;return e?(t=ey?ey+e:e,this._events[t]&&eT(this,t)):(this._events=new eC,this._eventsCount=0),this},eS.prototype.off=eS.prototype.removeListener,eS.prototype.addListener=eS.prototype.on,eS.prefixed=ey,eS.EventEmitter=eS,e_=eS;var ek=function(e){return e.Data="data",e.Media="media",e}({}),eR=function(e){return e.BrowserIncompatible="browser-incompatible",e.Disconnected="disconnected",e.InvalidID="invalid-id",e.InvalidKey="invalid-key",e.Network="network",e.PeerUnavailable="peer-unavailable",e.SslUnavailable="ssl-unavailable",e.ServerError="server-error",e.SocketError="socket-error",e.SocketClosed="socket-closed",e.UnavailableID="unavailable-id",e.WebRTC="webrtc",e}({}),eP=function(e){return e.NegotiationFailed="negotiation-failed",e.ConnectionClosed="connection-closed",e}({}),ew=function(e){return e.NotOpenYet="not-open-yet",e.MessageToBig="message-too-big",e}({}),eE=function(e){return e.Binary="binary",e.BinaryUTF8="binary-utf8",e.JSON="json",e.None="raw",e}({}),ex=function(e){return e.Message="message",e.Disconnected="disconnected",e.Error="error",e.Close="close",e}({}),eD=function(e){return e.Heartbeat="HEARTBEAT",e.Candidate="CANDIDATE",e.Offer="OFFER",e.Answer="ANSWER",e.Open="OPEN",e.Error="ERROR",e.IdTaken="ID-TAKEN",e.InvalidKey="INVALID-KEY",e.Leave="LEAVE",e.Expire="EXPIRE",e}({});let eI="1.5.5";class eM extends e_.EventEmitter{start(e,t){this._id=e;let n=`${this._baseUrl}&id=${e}&token=${t}`;!this._socket&&this._disconnected&&(this._socket=new WebSocket(n+"&version="+eI),this._disconnected=!1,this._socket.onmessage=e=>{let t;try{t=JSON.parse(e.data),em.log("Server message received:",t)}catch(t){em.log("Invalid server message",e.data);return}this.emit(ex.Message,t)},this._socket.onclose=e=>{this._disconnected||(em.log("Socket closed.",e),this._cleanup(),this._disconnected=!0,this.emit(ex.Disconnected))},this._socket.onopen=()=>{this._disconnected||(this._sendQueuedMessages(),em.log("Socket open"),this._scheduleHeartbeat())})}_scheduleHeartbeat(){this._wsPingTimer=setTimeout(()=>{this._sendHeartbeat()},this.pingInterval)}_sendHeartbeat(){if(!this._wsOpen())return void em.log("Cannot send heartbeat, because socket closed");let e=JSON.stringify({type:eD.Heartbeat});this._socket.send(e),this._scheduleHeartbeat()}_wsOpen(){return!!this._socket&&1===this._socket.readyState}_sendQueuedMessages(){let e=[...this._messagesQueue];for(let t of(this._messagesQueue=[],e))this.send(t)}send(e){if(this._disconnected)return;if(!this._id)return void this._messagesQueue.push(e);if(!e.type)return void this.emit(ex.Error,"Invalid message");if(!this._wsOpen())return;let t=JSON.stringify(e);this._socket.send(t)}close(){this._disconnected||(this._cleanup(),this._disconnected=!0)}_cleanup(){this._socket&&(this._socket.onopen=this._socket.onmessage=this._socket.onclose=null,this._socket.close(),this._socket=void 0),clearTimeout(this._wsPingTimer)}constructor(e,t,n,r,i,s=5e3){super(),this.pingInterval=s,this._disconnected=!0,this._messagesQueue=[],this._baseUrl=(e?"wss://":"ws://")+t+":"+n+r+"peerjs?key="+i}}class eO{startConnection(e){let t=this._startPeerConnection();if(this.connection.peerConnection=t,this.connection.type===ek.Media&&e._stream&&this._addTracksToConnection(e._stream,t),e.originator){let n=this.connection,r={ordered:!!e.reliable},i=t.createDataChannel(n.label,r);n._initializeDataChannel(i),this._makeOffer()}else this.handleSDP("OFFER",e.sdp)}_startPeerConnection(){em.log("Creating RTCPeerConnection.");let e=new RTCPeerConnection(this.connection.provider.options.config);return this._setupListeners(e),e}_setupListeners(e){let t=this.connection.peer,n=this.connection.connectionId,r=this.connection.type,i=this.connection.provider;em.log("Listening for ICE candidates."),e.onicecandidate=e=>{e.candidate&&e.candidate.candidate&&(em.log(`Received ICE candidates for ${t}:`,e.candidate),i.socket.send({type:eD.Candidate,payload:{candidate:e.candidate,type:r,connectionId:n},dst:t}))},e.oniceconnectionstatechange=()=>{switch(e.iceConnectionState){case"failed":em.log("iceConnectionState is failed, closing connections to "+t),this.connection.emitError(eP.NegotiationFailed,"Negotiation of connection to "+t+" failed."),this.connection.close();break;case"closed":em.log("iceConnectionState is closed, closing connections to "+t),this.connection.emitError(eP.ConnectionClosed,"Connection to "+t+" closed."),this.connection.close();break;case"disconnected":em.log("iceConnectionState changed to disconnected on the connection with "+t);break;case"completed":e.onicecandidate=()=>{}}this.connection.emit("iceStateChanged",e.iceConnectionState)},em.log("Listening for data channel"),e.ondatachannel=e=>{em.log("Received data channel");let r=e.channel;i.getConnection(t,n)._initializeDataChannel(r)},em.log("Listening for remote stream"),e.ontrack=e=>{em.log("Received remote stream");let r=e.streams[0],s=i.getConnection(t,n);s.type===ek.Media&&this._addStreamToMediaConnection(r,s)}}cleanup(){em.log("Cleaning up PeerConnection to "+this.connection.peer);let e=this.connection.peerConnection;if(!e)return;this.connection.peerConnection=null,e.onicecandidate=e.oniceconnectionstatechange=e.ondatachannel=e.ontrack=()=>{};let t="closed"!==e.signalingState,n=!1,r=this.connection.dataChannel;r&&(n=!!r.readyState&&"closed"!==r.readyState),(t||n)&&e.close()}async _makeOffer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createOffer(this.connection.options.constraints);em.log("Created offer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`);let r={sdp:n,type:this.connection.type,connectionId:this.connection.connectionId,metadata:this.connection.metadata};if(this.connection.type===ek.Data){let e=this.connection;r={...r,label:e.label,reliable:e.reliable,serialization:e.serialization}}t.socket.send({type:eD.Offer,payload:r,dst:this.connection.peer})}catch(e){"OperationError: Failed to set local offer sdp: Called in wrong state: kHaveRemoteOffer"!=e&&(t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e))}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to createOffer, ",e)}}async _makeAnswer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createAnswer();em.log("Created answer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`),t.socket.send({type:eD.Answer,payload:{sdp:n,type:this.connection.type,connectionId:this.connection.connectionId},dst:this.connection.peer})}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e)}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to create answer, ",e)}}async handleSDP(e,t){t=new RTCSessionDescription(t);let n=this.connection.peerConnection,r=this.connection.provider;em.log("Setting remote description",t);try{await n.setRemoteDescription(t),em.log(`Set remoteDescription:${e} for:${this.connection.peer}`),"OFFER"===e&&await this._makeAnswer()}catch(e){r.emitError(eR.WebRTC,e),em.log("Failed to setRemoteDescription, ",e)}}async handleCandidate(e){em.log("handleCandidate:",e);try{await this.connection.peerConnection.addIceCandidate(e),em.log(`Added ICE candidate for:${this.connection.peer}`)}catch(e){this.connection.provider.emitError(eR.WebRTC,e),em.log("Failed to handleCandidate, ",e)}}_addTracksToConnection(e,t){if(em.log(`add tracks from stream ${e.id} to peer connection`),!t.addTrack)return em.error("Your browser does't support RTCPeerConnection#addTrack. Ignored.");e.getTracks().forEach(n=>{t.addTrack(n,e)})}_addStreamToMediaConnection(e,t){em.log(`add stream ${e.id} to media connection ${t.connectionId}`),t.addStream(e)}constructor(e){this.connection=e}}class eL extends e_.EventEmitter{emitError(e,t){em.error("Error:",t),this.emit("error",new eA(`${e}`,t))}}class eA extends Error{constructor(e,t){"string"==typeof t?super(t):(super(),Object.assign(this,t)),this.type=e}}class ej extends eL{get open(){return this._open}constructor(e,t,n){super(),this.peer=e,this.provider=t,this.options=n,this._open=!1,this.metadata=n.metadata}}class eB extends ej{get type(){return ek.Media}get localStream(){return this._localStream}get remoteStream(){return this._remoteStream}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this.emit("willCloseOnRemote")},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}addStream(e){em.log("Receiving stream",e),this._remoteStream=e,super.emit("stream",e)}handleMessage(e){let t=e.type,n=e.payload;switch(e.type){case eD.Answer:this._negotiator.handleSDP(t,n.sdp),this._open=!0;break;case eD.Candidate:this._negotiator.handleCandidate(n.candidate);break;default:em.warn(`Unrecognized message type:${t} from peer:${this.peer}`)}}answer(e,t={}){if(this._localStream)return void em.warn("Local stream already exists on this MediaConnection. Are you answering a call twice?");for(let n of(this._localStream=e,t&&t.sdpTransform&&(this.options.sdpTransform=t.sdpTransform),this._negotiator.startConnection({...this.options._payload,_stream:e}),this.provider._getMessages(this.connectionId)))this.handleMessage(n);this._open=!0}close(){this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this._localStream=null,this._remoteStream=null,this.provider&&(this.provider._removeConnection(this),this.provider=null),this.options&&this.options._stream&&(this.options._stream=null),this.open&&(this._open=!1,super.emit("close"))}constructor(e,t,n){super(e,t,n),this._localStream=this.options._stream,this.connectionId=this.options.connectionId||eB.ID_PREFIX+ef.randomToken(),this._negotiator=new eO(this),this._localStream&&this._negotiator.startConnection({_stream:this._localStream,originator:!0})}}eB.ID_PREFIX="mc_";class eU{_buildRequest(e){let t=this._options.secure?"https":"http",{host:n,port:r,path:i,key:s}=this._options,o=new URL(`${t}://${n}:${r}${i}${s}/${e}`);return o.searchParams.set("ts",`${Date.now()}${Math.random()}`),o.searchParams.set("version",eI),fetch(o.href,{referrerPolicy:this._options.referrerPolicy})}async retrieveId(){try{let e=await this._buildRequest("id");if(200!==e.status)throw Error(`Error. Status:${e.status}`);return e.text()}catch(t){em.error("Error retrieving ID",t);let e="";throw"/"===this._options.path&&this._options.host!==ef.CLOUD_HOST&&(e=" If you passed in a `path` to your self-hosted PeerServer, you'll also need to pass in that same path when creating a new Peer."),Error("Could not get an ID from the server."+e)}}async listAllPeers(){try{let e=await this._buildRequest("peers");if(200!==e.status){if(401===e.status){let e="";throw e=this._options.host===ef.CLOUD_HOST?"It looks like you're using the cloud server. You can email team@peerjs.com to enable peer listing for your API key.":"You need to enable `allow_discovery` on your self-hosted PeerServer to use this feature.",Error("It doesn't look like you have permission to list peers IDs. "+e)}throw Error(`Error. Status:${e.status}`)}return e.json()}catch(e){throw em.error("Error retrieving list peers",e),Error("Could not get list peers from the server."+e)}}constructor(e){this._options=e}}class eF extends ej{get type(){return ek.Data}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this._open=!0,this.emit("open")},this.dataChannel.onmessage=e=>{em.log(`DC#${this.connectionId} dc onmessage:`,e.data)},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this.provider&&(this.provider._removeConnection(this),this.provider=null),this.dataChannel&&(this.dataChannel.onopen=null,this.dataChannel.onmessage=null,this.dataChannel.onclose=null,this.dataChannel=null),this.open&&(this._open=!1,super.emit("close"))}send(e,t=!1){return this.open?this._send(e,t):void this.emitError(ew.NotOpenYet,"Connection is not open. You should listen for the `open` event before sending messages.")}async handleMessage(e){let t=e.payload;switch(e.type){case eD.Answer:await this._negotiator.handleSDP(e.type,t.sdp);break;case eD.Candidate:await this._negotiator.handleCandidate(t.candidate);break;default:em.warn("Unrecognized message type:",e.type,"from peer:",this.peer)}}constructor(e,t,n){super(e,t,n),this.connectionId=this.options.connectionId||eF.ID_PREFIX+eh(),this.label=this.options.label||this.connectionId,this.reliable=!!this.options.reliable,this._negotiator=new eO(this),this._negotiator.startConnection(this.options._payload||{originator:!0,reliable:this.reliable})}}eF.ID_PREFIX="dc_",eF.MAX_BUFFERED_AMOUNT=8388608;class eN extends eF{get bufferSize(){return this._bufferSize}_initializeDataChannel(e){super._initializeDataChannel(e),this.dataChannel.binaryType="arraybuffer",this.dataChannel.addEventListener("message",e=>this._handleDataMessage(e))}_bufferedSend(e){(this._buffering||!this._trySend(e))&&(this._buffer.push(e),this._bufferSize=this._buffer.length)}_trySend(e){if(!this.open)return!1;if(this.dataChannel.bufferedAmount>eF.MAX_BUFFERED_AMOUNT)return this._buffering=!0,setTimeout(()=>{this._buffering=!1,this._tryBuffer()},50),!1;try{this.dataChannel.send(e)}catch(e){return em.error(`DC#:${this.connectionId} Error when sending:`,e),this._buffering=!0,this.close(),!1}return!0}_tryBuffer(){if(!this.open||0===this._buffer.length)return;let e=this._buffer[0];this._trySend(e)&&(this._buffer.shift(),this._bufferSize=this._buffer.length,this._tryBuffer())}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._buffer=[],this._bufferSize=0,super.close()}constructor(...e){super(...e),this._buffer=[],this._bufferSize=0,this._buffering=!1}}class ez extends eN{close(e){super.close(e),this._chunkedData={}}_handleDataMessage({data:e}){let t=i(e),n=t.__peerData;if(n)return"close"===n.type?void this.close():void this._handleChunk(t);this.emit("data",t)}_handleChunk(e){let t=e.__peerData,n=this._chunkedData[t]||{data:[],count:0,total:e.total};if(n.data[e.n]=new Uint8Array(e.data),n.count++,this._chunkedData[t]=n,n.total===n.count){delete this._chunkedData[t];let e=function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e)n.set(t,r),r+=t.byteLength;return n}(n.data);this._handleDataMessage({data:e})}}_send(e,t){let n=s(e);return n instanceof Promise?this._send_blob(n):!t&&n.byteLength>this.chunker.chunkedMTU?void this._sendChunks(n):void this._bufferedSend(n)}async _send_blob(e){let t=await e;if(t.byteLength>this.chunker.chunkedMTU)return void this._sendChunks(t);this._bufferedSend(t)}_sendChunks(e){let t=this.chunker.chunk(e);for(let e of(em.log(`DC#${this.connectionId} Try to send ${t.length} chunks...`),t))this.send(e,!0)}constructor(e,t,r){super(e,t,r),this.chunker=new n,this.serialization=eE.Binary,this._chunkedData={}}}class e$ extends eN{_handleDataMessage({data:e}){super.emit("data",e)}_send(e,t){this._bufferedSend(e)}constructor(...e){super(...e),this.serialization=eE.None}}class eV extends eN{_handleDataMessage({data:e}){let t=this.parse(this.decoder.decode(e)),n=t.__peerData;if(n&&"close"===n.type)return void this.close();this.emit("data",t)}_send(e,t){let n=this.encoder.encode(this.stringify(e));if(n.byteLength>=ef.chunkedMTU)return void this.emitError(ew.MessageToBig,"Message too big for JSON channel");this._bufferedSend(n)}constructor(...e){super(...e),this.serialization=eE.JSON,this.encoder=new TextEncoder,this.decoder=new TextDecoder,this.stringify=JSON.stringify,this.parse=JSON.parse}}class eG extends eL{get id(){return this._id}get options(){return this._options}get open(){return this._open}get socket(){return this._socket}get connections(){let e=Object.create(null);for(let[t,n]of this._connections)e[t]=n;return e}get destroyed(){return this._destroyed}get disconnected(){return this._disconnected}_createServerConnection(){let e=new eM(this._options.secure,this._options.host,this._options.port,this._options.path,this._options.key,this._options.pingInterval);return e.on(ex.Message,e=>{this._handleMessage(e)}),e.on(ex.Error,e=>{this._abort(eR.SocketError,e)}),e.on(ex.Disconnected,()=>{this.disconnected||(this.emitError(eR.Network,"Lost connection to server."),this.disconnect())}),e.on(ex.Close,()=>{this.disconnected||this._abort(eR.SocketClosed,"Underlying socket is already closed.")}),e}_initialize(e){this._id=e,this.socket.start(e,this._options.token)}_handleMessage(e){let t=e.type,n=e.payload,r=e.src;switch(t){case eD.Open:this._lastServerId=this.id,this._open=!0,this.emit("open",this.id);break;case eD.Error:this._abort(eR.ServerError,n.msg);break;case eD.IdTaken:this._abort(eR.UnavailableID,`ID "${this.id}" is taken`);break;case eD.InvalidKey:this._abort(eR.InvalidKey,`API KEY "${this._options.key}" is invalid`);break;case eD.Leave:em.log(`Received leave message from ${r}`),this._cleanupPeer(r),this._connections.delete(r);break;case eD.Expire:this.emitError(eR.PeerUnavailable,`Could not connect to peer ${r}`);break;case eD.Offer:{let e=n.connectionId,t=this.getConnection(r,e);if(t&&(t.close(),em.warn(`Offer received for existing Connection ID:${e}`)),n.type===ek.Media){let i=new eB(r,this,{connectionId:e,_payload:n,metadata:n.metadata});t=i,this._addConnection(r,t),this.emit("call",i)}else{if(n.type!==ek.Data)return void em.warn(`Received malformed connection type:${n.type}`);let i=new this._serializers[n.serialization](r,this,{connectionId:e,_payload:n,metadata:n.metadata,label:n.label,serialization:n.serialization,reliable:n.reliable});t=i,this._addConnection(r,t),this.emit("connection",i)}for(let n of this._getMessages(e))t.handleMessage(n);break}default:{if(!n)return void em.warn(`You received a malformed message from ${r} of type ${t}`);let i=n.connectionId,s=this.getConnection(r,i);s&&s.peerConnection?s.handleMessage(e):i?this._storeMessage(i,e):em.warn("You received an unrecognized message:",e)}}}_storeMessage(e,t){this._lostMessages.has(e)||this._lostMessages.set(e,[]),this._lostMessages.get(e).push(t)}_getMessages(e){let t=this._lostMessages.get(e);return t?(this._lostMessages.delete(e),t):[]}connect(e,t={}){if(t={serialization:"default",...t},this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect, or call reconnect on this peer if you believe its ID to still be available."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}let n=new this._serializers[t.serialization](e,this,t);return this._addConnection(e,n),n}call(e,t,n={}){if(this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}if(!t)return void em.error("To call a peer, you must provide a stream from your browser's `getUserMedia`.");let r=new eB(e,this,{...n,_stream:t});return this._addConnection(e,r),r}_addConnection(e,t){em.log(`add connection ${t.type}:${t.connectionId} to peerId:${e}`),this._connections.has(e)||this._connections.set(e,[]),this._connections.get(e).push(t)}_removeConnection(e){let t=this._connections.get(e.peer);if(t){let n=t.indexOf(e);-1!==n&&t.splice(n,1)}this._lostMessages.delete(e.connectionId)}getConnection(e,t){let n=this._connections.get(e);if(!n)return null;for(let e of n)if(e.connectionId===t)return e;return null}_delayedAbort(e,t){setTimeout(()=>{this._abort(e,t)},0)}_abort(e,t){em.error("Aborting!"),this.emitError(e,t),this._lastServerId?this.disconnect():this.destroy()}destroy(){this.destroyed||(em.log(`Destroy peer with ID:${this.id}`),this.disconnect(),this._cleanup(),this._destroyed=!0,this.emit("close"))}_cleanup(){for(let e of this._connections.keys())this._cleanupPeer(e),this._connections.delete(e);this.socket.removeAllListeners()}_cleanupPeer(e){let t=this._connections.get(e);if(t)for(let e of t)e.close()}disconnect(){if(this.disconnected)return;let e=this.id;em.log(`Disconnect peer with ID:${e}`),this._disconnected=!0,this._open=!1,this.socket.close(),this._lastServerId=e,this._id=null,this.emit("disconnected",e)}reconnect(){if(this.disconnected&&!this.destroyed)em.log(`Attempting reconnection to server with ID ${this._lastServerId}`),this._disconnected=!1,this._initialize(this._lastServerId);else if(this.destroyed)throw Error("This peer cannot reconnect to the server. It has already been destroyed.");else if(this.disconnected||this.open)throw Error(`Peer ${this.id} cannot reconnect because it is not disconnected from the server!`);else em.error("In a hurry? We're still trying to make the initial connection!")}listAllPeers(e=e=>{}){this._api.listAllPeers().then(t=>e(t)).catch(e=>this._abort(eR.ServerError,e))}constructor(e,t){let n;if(super(),this._serializers={raw:e$,json:eV,binary:ez,"binary-utf8":ez,default:ez},this._id=null,this._lastServerId=null,this._destroyed=!1,this._disconnected=!1,this._open=!1,this._connections=new Map,this._lostMessages=new Map,e&&e.constructor==Object?t=e:e&&(n=e.toString()),t={debug:0,host:ef.CLOUD_HOST,port:ef.CLOUD_PORT,path:"/",key:eG.DEFAULT_KEY,token:ef.randomToken(),config:ef.defaultConfig,referrerPolicy:"strict-origin-when-cross-origin",serializers:{},...t},this._options=t,this._serializers={...this._serializers,...this.options.serializers},"/"===this._options.host&&(this._options.host=window.location.hostname),this._options.path&&("/"!==this._options.path[0]&&(this._options.path="/"+this._options.path),"/"!==this._options.path[this._options.path.length-1]&&(this._options.path+="/")),void 0===this._options.secure&&this._options.host!==ef.CLOUD_HOST?this._options.secure=ef.isSecure():this._options.host==ef.CLOUD_HOST&&(this._options.secure=!0),this._options.logFunction&&em.setLogFunction(this._options.logFunction),em.logLevel=this._options.debug||0,this._api=new eU(t),this._socket=this._createServerConnection(),!ef.supports.audioVideo&&!ef.supports.data)return void this._delayedAbort(eR.BrowserIncompatible,"The current browser does not support WebRTC");if(n&&!ef.validateId(n))return void this._delayedAbort(eR.InvalidID,`ID "${n}" is invalid`);n?this._initialize(n):this._api.retrieveId().then(e=>this._initialize(e)).catch(e=>this._abort(eR.ServerError,e))}}eG.DEFAULT_KEY="peerjs",PeerClass=eG})();
         return PeerClass;
     }
-    // END bundled PeerJS
 })(typeof window !== 'undefined' ? window : globalThis);

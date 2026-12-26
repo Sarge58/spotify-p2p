@@ -1,0 +1,133 @@
+<aside id="spotify-p2p-panel" aria-label="SpotifyP2P" inert>
+    <header>
+        <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+            <circle fill="#1ed760" cx="14" cy="14" r="14"/>
+            <path d="M6 12v4m4-8v12m4-10v8m4-12v16m4-11v6" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <strong>SpotifyP2P</strong><span id="p2p-version" class="muted"></span>
+        <button id="p2p-close" class="icon" aria-label="Close panel">✕</button>
+    </header>
+    <div class="body">
+        <section id="p2p-home">
+            <h2>Listen together</h2>
+            <p class="hint">PeerJS Cloud connects you, then disconnects. Playback stays peer-to-peer.</p>
+            <label for="p2p-name">Display name <span class="muted"> · Optional</span></label>
+            <input id="p2p-name" type="text" maxlength="32" placeholder="Host or Guest" autocomplete="off">
+            <p class="small">Shown to your group. Saved on this device.</p>
+            <button id="p2p-quick-host" class="primary">Host Session</button>
+            <div class="or">or join</div>
+            <form id="p2p-quick-form">
+                <label for="p2p-pin">Your friend's code</label>
+                <input id="p2p-pin" type="text" inputmode="numeric" autocomplete="off" placeholder="000000" required pattern="[0-9]{6}" maxlength="6">
+                <button id="p2p-quick-join">Join Session</button>
+            </form>
+            <p id="p2p-quick-status" role="status" class="hint"></p>
+            <button id="p2p-cancel" class="danger" hidden>Cancel</button>
+            <div id="p2p-friends" hidden>
+                <h3>Saved friends</h3>
+                <p class="small">One friend hosts first. The other selects Join.</p>
+                <div id="p2p-friend-list"></div>
+            </div>
+            <details id="p2p-advanced">
+                <summary>Advanced options</summary>
+                <p class="hint">Exchange long codes without PeerJS Cloud.</p>
+                <div class="row">
+                    <button id="p2p-host-btn">Host Manually</button>
+                    <button id="p2p-join-btn">Join Manually</button>
+                </div>
+            </details>
+        </section>
+        <section id="p2p-join" hidden>
+            <h2>Join manually</h2>
+            <label for="p2p-join-offer">Host's offer</label>
+            <textarea id="p2p-join-offer" placeholder="Paste the long code here…" rows="3"></textarea>
+            <button id="p2p-join-connect" class="primary">Generate Response</button>
+            <div id="p2p-join-response" hidden>
+                <p class="hint">Send this response to the host.</p>
+                <div id="p2p-join-answer" class="long-code"></div>
+                <button id="p2p-join-copy">Copy Response</button>
+            </div>
+            <p id="p2p-join-error-text" class="hint" role="status"></p>
+            <button id="p2p-join-back" class="danger">Back</button>
+        </section>
+        <section id="p2p-host" hidden>
+            <div class="row title">
+                <h2>Your session</h2>
+                <span id="p2p-connection-label" class="status"></span>
+            </div>
+            <div id="p2p-invite-box" class="invite">
+                <div id="p2p-invite-hint" class="muted"></div>
+                <div id="p2p-invite"></div>
+                <div class="row">
+                    <span class="small">Expires in <strong id="p2p-countdown" role="timer"></strong></span>
+                    <button id="p2p-copy-pin" class="compact primary" disabled>Copy Code</button>
+                </div>
+            </div>
+            <div id="p2p-manual-host" hidden>
+                <p class="hint">Send the offer to one friend.</p>
+                <div id="p2p-host-offer" class="long-code"></div>
+                <button id="p2p-host-copy" disabled>Copy Code</button>
+                <label for="p2p-host-answer">Friend's response</label>
+                <textarea id="p2p-host-answer" placeholder="Paste the response…" rows="3"></textarea>
+                <button id="p2p-host-accept" class="primary">Accept Answer</button>
+            </div>
+            <p id="p2p-host-note" class="hint" role="status"></p>
+            <div id="p2p-host-approval" class="invite" hidden>
+                <div class="small">Wants to join</div>
+                <strong id="p2p-request-name"></strong>
+                <p class="hint" id="p2p-request-info"></p>
+                <p class="small">Approved guests can control playback and edit your manually queued tracks.</p>
+                <div class="row">
+                    <button id="p2p-host-reject">Reject</button>
+                    <button id="p2p-host-approve" class="primary">Approve Guest</button>
+                </div>
+            </div>
+            <button id="p2p-cancel-invite" class="outline" hidden>Cancel invite</button>
+            <div id="p2p-host-session">
+                <div id="p2p-host-now-playing" class="track" hidden></div>
+                <div id="p2p-host-guests"></div>
+                <div class="row">
+                    <button id="p2p-host-reconnect" class="primary">Invite a friend</button>
+                    <button id="p2p-host-sync" disabled>Sync Now</button>
+                </div>
+                <details id="p2p-more-invites">
+                    <summary>Other ways to invite</summary>
+                    <div id="p2p-saved-invites"></div>
+                    <button id="p2p-alternate"></button>
+                </details>
+            </div>
+        </section>
+        <section id="p2p-session" hidden>
+            <div class="row title">
+                <h2>Listening together</h2>
+            </div>
+            <p id="p2p-connection-label2" role="status" class="hint"></p>
+            <div id="p2p-now-playing" class="track" hidden></div>
+            <div id="p2p-peer-info"></div>
+            <p class="small" id="p2p-listeners"></p>
+            <button id="p2p-sync-btn" disabled>Sync Now</button>
+            <button id="p2p-session-reconnect" class="primary" hidden>Reconnect</button>
+        </section>
+        <section id="p2p-controls" hidden>
+            <div id="p2p-volume-row" class="row" hidden>
+                <label for="p2p-volume">My volume</label>
+                <input type="range" id="p2p-volume" min="0" max="100" step="1">
+                <span id="p2p-volume-value"></span>
+            </div>
+            <div id="p2p-queue">
+                <div class="row title">
+                    <h3>Shared queue <span class="muted" id="p2p-queue-count"></span></h3>
+                    <button class="compact" id="p2p-skip" hidden>Skip to next</button>
+                </div>
+                <p id="p2p-queue-hint" class="small"></p>
+                <form id="p2p-queue-form" class="row">
+                    <input type="text" id="p2p-queue-input" aria-label="Spotify track or episode link" placeholder="Paste a Spotify link" maxlength="2048" required>
+                    <button id="p2p-queue-add" class="compact">Add</button>
+                </form>
+                <ol id="p2p-queue-list"></ol>
+            </div>
+        </section>
+        <button id="p2p-host-leave" class="danger" hidden>End Session</button>
+        <button id="p2p-session-leave" class="danger" hidden>Leave Session</button>
+    </div>
+</aside>

@@ -2,21 +2,17 @@
 
 [![Tests](https://github.com/Sarge58/spotify-p2p/actions/workflows/test.yml/badge.svg)](https://github.com/Sarge58/spotify-p2p/actions/workflows/test.yml)
 
-Listen to Spotify with a friend in sync, directly from the Spotify desktop app.
-
-SpotifyP2P is a [Spicetify](https://spicetify.app/) extension that uses WebRTC to create a direct peer-to-peer connection. The host controls playback and broadcasts playback state so guests stay aligned.
+Listen together on Spotify desktop with up to six friends. SpotifyP2P is a [Spicetify](https://spicetify.app/) extension. Each person plays music from their own account. The host connects directly to each guest over WebRTC.
 
 ![SpotifyP2P host and guest connected through direct WebRTC](assets/preview.png)
 
 ## What it does
 
-- Adds a native SpotifyP2P button to Spotify's top bar.
-- Connects two Spotify desktop clients with WebRTC and public STUN servers.
-- Synchronizes play, pause, track changes, seek position, and periodic host-state heartbeats.
-- Lets an approved guest control the host through Spotify's native track, play/pause, and seek controls.
-- Provides manual re-sync and automatic correction when playback drifts.
-- Connects friends with a six-digit invite through PeerJS Cloud. Manual offer and answer codes remain available under **Advanced options**.
-- Binds signaling and data messages to a random session identifier and protocol version.
+- Invite one friend at a time with a six-digit code, a saved pairing, or a manual exchange.
+- Approve and remove guests individually. Existing listeners stay connected when another person joins or leaves.
+- Share play, pause, track changes and seeks from Spotify’s player. Everyone keeps their own volume.
+- Add and rearrange songs in the host’s Spotify queue. Playlist recommendations and local files stay private.
+- Check the round-trip time and estimated playback offset for each connection. Short interruptions get a chance to recover automatically.
 
 ## Install
 
@@ -70,53 +66,68 @@ The download comes from the `main` branch, so it installs the latest version pub
 
 ## Start a session
 
-1. Open SpotifyP2P in the Spotify top bar and click **Host Session**.
-2. Share the six digits privately. The code expires after five minutes if nobody joins.
-3. Your friend enters the digits and clicks **Join Session**. No response code is needed.
-4. Confirm your friend just connected, then click **Approve Guest** to share playback state and controls. Reject unexpected requests.
+**Everyone needs the same release.** This version uses protocol 3. Update both the host and guests before joining a session created by this version.
 
-Both clients need an updated extension. To reconnect, generate a fresh code. Leaving a pending session cancels the invite. Closing the side panel only hides it.
+1. Open **SpotifyP2P** in the top bar. You can enter a display name or use the default. The name is saved locally and shown to the group.
+2. Select **Host Session**. Share the six digits privately with one friend. The countdown starts at five minutes.
+3. Your friend enters the code and selects **Join Session**. Once the data channel opens, the invite closes and both clients disconnect from PeerJS Cloud.
+4. Confirm the request with your friend and select **Approve Guest**. Anyone who obtains or guesses the code could try to join. Display names alone do not establish identity.
+5. Use **Invite a friend** for each additional guest. Each new code gets a separate connection and approval. **Remove** disconnects one guest. **End Session** disconnects everyone. Closing the panel just hides it.
 
-### Connection privacy
+### Queue and playback
 
-Hosting or submitting a code connects to [PeerJS Cloud](https://peerjs.com/server/cloud). The service can see connection metadata including IP addresses, peer IDs (including the code) and WebRTC setup details. Each client calls [peer.disconnect()](https://peerjs.com/client/api/peer) as soon as its direct data channel opens, before approval. Playback commands and track information travel over that channel. The extension sends no Spotify credentials to PeerJS. Disconnecting does not guarantee deletion of server logs.
+Approved guests can change the host’s playback and edit the host’s manually queued tracks. To add one song or episode, right-click it in Spotify and choose **Add to shared queue**, or paste its Spotify link or URI into the panel. Use the arrows to move a track. **Skip to next** advances the host’s native queue for the whole group.
 
-Six digits can be guessed. The first compatible connection takes the slot and can see network information before approval. The host can reject it and start again. Codes can be reused by other hosts after release.
+The panel shows up to 40 supported items from the host’s priority queue. It excludes local files and the rest of the host’s playlist, history and autoplay suggestions. The host can also use Spotify’s native queue. These are real queue changes and remain on the host after the session ends. Guests’ personal queues are never used as the group queue. Volume changes use the local Spotify player only.
+
+If two people reorder at once, a move based on the old order is rejected. Retry it against the updated list. Reordering needs Spotify’s queue API and may be unavailable on some client versions.
+
+### Remember a friend
+
+During an approved session, select **Remember**. The other person selects **Save friend** to accept, or **Decline**. Next time, one of you selects **Host** beside the saved name and the other selects **Join**. In an existing session, hosts can use **Other ways to invite**. You can reverse roles between sessions. The host still approves each connection.
+
+Saved pairings are local to the Spotify desktop installation. Rename or forget them on the home screen. Forgetting removes the pairing from this device. Your friend can delete their copy separately. Pair again with a fresh code if either side loses its pairing. A saved entry is not an online status indicator. Neither client contacts PeerJS in the background to look for friends.
+
+### Connection quality and recovery
+
+- Play, pause and track events send state immediately. Progress changes detect seeks, including while paused. A one-second heartbeat keeps guests aligned.
+- The indicator shows a rolling round-trip estimate and the guest’s estimated position relative to the host before correction. These are player positions, not measured speaker latency.
+- Guests account for half the measured round-trip time and elapsed track-loading time while playing. Drift above 150 ms in the same direction on two successive samples triggers a seek. Larger jumps of at least 500 ms, intentional changes and paused playback can correct on the first sample.
+- A temporary interruption gets 15 seconds to recover on the existing channel. On recovery the host resends playback and queue state. A closed or failed channel requires a fresh invite or an explicit saved-friend join. Other guests can keep listening.
+- Use **Sync Now** to request fresh state or retry a track after a playback error. Different account permissions, unavailable tracks and device buffering can prevent exact synchronization.
+
+### Privacy
+
+Six-digit and saved invitations use [PeerJS Cloud](https://peerjs.com/server/cloud) during setup. It can observe IP addresses, peer IDs and WebRTC signaling metadata. The code is part of a temporary peer ID. Saved pairings use a stable opaque ID that can link repeated connection attempts. Each client calls [peer.disconnect()](https://peerjs.com/client/api/peer) as soon as its data channel opens, before approval. Disconnecting does not guarantee deletion of service logs.
+
+Names, queue edits, playback commands, quality reports and new pairing keys travel over direct data channels. The extension does not send Spotify credentials or audio to PeerJS. Guests send their chosen name to the host to request approval. Approved participants receive the guest names, the host’s currently playing item and the shared queue.
+
+Saved friends use a random pairing key and Web Crypto challenge responses on repeat joins. A successful check establishes possession of the saved key. Keep your device trusted. Names and pairing keys are in local storage, accessible to other code with access to that Spotify profile. Saving requires Web Crypto and writable local storage.
 
 ### Manual pairing
 
-To avoid PeerJS Cloud or work around an outage, both people open **Advanced options**. The host selects **Host Manually** and sends the long code. The guest selects **Join Manually**, pastes the offer and sends the generated response back. The host clicks **Accept Answer** and approves the guest after connecting. Both modes use Google STUN for network discovery.
+To avoid PeerJS Cloud, both people open **Advanced options**. Select **Host Manually** and send the long offer privately. Your friend selects **Join Manually**, pastes the offer and sends the generated response back. Select **Accept Answer** and review the join request. In a running session, use **Other ways to invite** to switch methods.
 
-## Notes and limitations
-
-- Each person needs Spotify desktop with Spicetify and access to the same music in their own Spotify account.
-- Spotify local files are intentionally not synchronized because the other peer cannot be assumed to have the same file.
-- SpotifyP2P uses direct WebRTC data channels. It has no relay server, so restrictive firewalls or symmetric NATs can prevent a connection.
-- Sessions currently support one host and one guest. Adding more guests requires a separate peer connection per guest or a relay architecture.
-- Google public STUN servers help peers find each other. The extension does not host or proxy your Spotify credentials or audio.
-- Direct WebRTC connections reveal connection metadata, which can include network IP addresses, to the invited peer. Only exchange codes with someone you trust.
-- Peer labels are generic and are not proof of identity. Only approve the person with whom you exchanged the current session code.
-- This is playback synchronization, not shared audio streaming.
-- Treat an offer/answer code as a one-time invite. The host must explicitly approve each connected guest before sharing playback state.
-- Connection codes are version-specific. Clients running incompatible SpotifyP2P protocol versions will need to update before connecting.
+All modes use Google STUN for network discovery. Direct WebRTC connections can reveal network addresses to the peer before approval. There is no TURN relay. Some networks may block connections. Both people need access to the same Spotify content.
 
 ## Development
 
-Run the protocol regression tests with Node.js 18 or newer:
+The installable `extension.js` is generated from the files in `src/`. Edit those files and rebuild the bundle. The PeerJS library and license notices are included in the download. The library initializes on demand.
 
 ```bash
+npm ci
+npm run bundle
+npm run check:bundle
 npm test
+npx playwright install chromium
+npm run test:browser
 ```
 
-The test suite includes protocol unit tests and an in-memory two-peer integration flow covering signaling, approval, synchronization, controls, stale sessions, and incompatible versions. It does not replace testing against two current Spotify desktop clients with Spicetify installed.
-
-The installable `extension.js` includes PeerJS and its license notices. Run `npm ci` and `npm run bundle` after updating the pinned library. The bundle loads only on quick pairing.
-
-For the two-client browser test, run `npm ci`, `npx playwright install chromium` and `npm run test:browser`. It uses real WebRTC in Chromium, a local signaling fixture and simulated Spotify players. GitHub Actions runs `npm test` on pushes to `main` and pull requests. Run the browser test locally.
+Use Node.js 20 or newer for development. GitHub Actions runs `npm test`. Browser tests use real WebRTC between Chromium clients, simulated Spicetify players and local signaling. To use an existing Chromium executable, set `CHROMIUM_PATH`. Run `node test/sync-study.js` for a reproducible simulation comparing correction thresholds. The simulation is synthetic and the browser tests do not replace listening on separate Spotify desktop clients.
 
 ## Troubleshooting
 
-If the button is missing, run `spicetify apply` and restart Spotify. If a peer connection fails, try a different network or check that the firewall permits WebRTC/UDP traffic.
+If the button is missing, run `spicetify apply` and restart Spotify. If a code fails, check the countdown, verify both versions and generate a new code. Start a track on the host if the queue is unavailable.
 
 ## License
 
