@@ -15,7 +15,7 @@ SpotifyP2P is a [Spicetify](https://spicetify.app/) extension that uses WebRTC t
 - Synchronizes play, pause, track changes, seek position, and periodic host-state heartbeats.
 - Lets an approved guest control the host through Spotify's native track, play/pause, and seek controls.
 - Provides manual re-sync and automatic correction when playback drifts.
-- Keeps session signaling manual: exchange the generated offer and answer codes with your friend.
+- Connects friends with a six-digit invite through PeerJS Cloud. Manual offer and answer codes remain available under **Advanced options**.
 - Binds signaling and data messages to a random session identifier and protocol version.
 
 ## Install
@@ -70,11 +70,22 @@ The download comes from the `main` branch, so it installs the latest version pub
 
 ## Start a session
 
-1. Click the SpotifyP2P button in Spotify's top bar.
-2. One person selects **Host Session**, then copies the generated offer code.
-3. The guest pastes that offer into **Join Session**, generates a response, and sends the response back.
-4. The host pastes the response and accepts it. The session starts when the connection status becomes connected.
-5. The host reviews the join request and clicks **Approve Guest** before playback state or the guest's native Spotify controls are shared.
+1. Open SpotifyP2P in the Spotify top bar and click **Host Session**.
+2. Share the six digits privately. The code expires after five minutes if nobody joins.
+3. Your friend enters the digits and clicks **Join Session**. No response code is needed.
+4. Confirm your friend just connected, then click **Approve Guest** to share playback state and controls. Reject unexpected requests.
+
+Both clients need an updated extension. To reconnect, generate a fresh code. Leaving a pending session cancels the invite. Closing the side panel only hides it.
+
+### Connection privacy
+
+Hosting or submitting a code connects to [PeerJS Cloud](https://peerjs.com/server/cloud). The service can see connection metadata including IP addresses, peer IDs (including the code) and WebRTC setup details. Each client calls [peer.disconnect()](https://peerjs.com/client/api/peer) as soon as its direct data channel opens, before approval. Playback commands and track information travel over that channel. The extension sends no Spotify credentials to PeerJS. Disconnecting does not guarantee deletion of server logs.
+
+Six digits can be guessed. The first compatible connection takes the slot and can see network information before approval. The host can reject it and start again. Codes can be reused by other hosts after release.
+
+### Manual pairing
+
+To avoid PeerJS Cloud or work around an outage, both people open **Advanced options**. The host selects **Host Manually** and sends the long code. The guest selects **Join Manually**, pastes the offer and sends the generated response back. The host clicks **Accept Answer** and approves the guest after connecting. Both modes use Google STUN for network discovery.
 
 ## Notes and limitations
 
@@ -99,7 +110,9 @@ npm test
 
 The test suite includes protocol unit tests and an in-memory two-peer integration flow covering signaling, approval, synchronization, controls, stale sessions, and incompatible versions. It does not replace testing against two current Spotify desktop clients with Spicetify installed.
 
-GitHub Actions runs the same suite automatically for pushes to `main` and for pull requests.
+The installable `extension.js` includes PeerJS and its license notices. Run `npm ci` and `npm run bundle` after updating the pinned library. The bundle loads only on quick pairing.
+
+For the two-client browser test, run `npm ci`, `npx playwright install chromium` and `npm run test:browser`. It uses real WebRTC in Chromium, a local signaling fixture and simulated Spotify players. GitHub Actions runs both suites on pushes to `main` and pull requests.
 
 ## Troubleshooting
 
