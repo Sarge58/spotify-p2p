@@ -14,6 +14,12 @@
     background: #121212; border-bottom: 1px solid #303030;
 }
 #spotify-p2p-panel .body { padding: 20px; }
+#spotify-p2p-panel #p2p-home { border: 0; padding: 0; margin: 0; min-width: 0; }
+#spotify-p2p-panel .identity {
+    display: flex; flex-direction: column; gap: 2px; padding: 10px 14px;
+    border-radius: 9px; background: #212121; overflow-wrap: anywhere;
+}
+#spotify-p2p-panel .identity strong { font-size: 16px; }
 #spotify-p2p-panel h2, #spotify-p2p-panel h3 { margin: 0; font-weight: 750; color: white; }
 #spotify-p2p-panel h2 { font-size: 23px; line-height: 1.2; letter-spacing: -.7px; }
 #spotify-p2p-panel h3 { font-size: 17px; }

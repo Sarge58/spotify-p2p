@@ -66,12 +66,12 @@ The download comes from the `main` branch, so it installs the latest version pub
 
 ## Start a session
 
-The host needs this update to create a group code. Friends on the previous Protocol 3 release can still join. Update everyone to see request IDs on both sides.
+Friends on earlier Protocol 3 releases can still join. Each person needs this update to use their Spotify display name automatically.
 
-1. Open **SpotifyP2P** in the top bar. You can enter a display name or use the default. The name is saved locally and shown to the group.
+1. Open **SpotifyP2P** in the top bar. Check the Spotify display name shown before you host or join. If Spotify cannot provide a display name, you appear as **Host** or a numbered **Guest**.
 2. Select **Host Session** and **Copy Code**. Paste the six digits once in your private Discord channel or group chat.
 3. Each friend enters the same code and selects **Join Session**. They can all request to join at the same time.
-4. Under **Join requests**, choose **Approve** or **Reject** for each person. Anyone with the code can request access. If two names match or you are unsure who joined, ask your friend to read you the request ID shown on their waiting screen.
+4. Under **Join requests**, choose **Approve** or **Reject** for each person. Anyone with the code can request access. A display name alone cannot verify identity. If two names match or you are unsure who joined, ask your friend to read you the request ID shown on their waiting screen.
 
 The code stays open for five minutes or until you approve six guests. Select **Close invitations** to stop new requests early. Guests already listening stay connected, and you can still decide any requests already on screen. Closing the panel only hides it.
 
@@ -105,7 +105,9 @@ Invitations use [PeerJS Cloud](https://peerjs.com/server/cloud) for connection s
 
 Each guest disconnects from PeerJS Cloud as soon as their direct channel opens, before approval. The host keeps one signaling connection while the group code is open. It closes on expiry, when the host closes invitations or ends the session, or when six guests are approved. With a saved invitation, the host also disconnects as soon as the direct channel opens.
 
-Names, queue edits, playback commands, quality reports and new pairing keys travel over direct data channels. The extension does not send Spotify credentials or audio to PeerJS. Guests send their chosen name to the host to request approval. Approved participants receive the guest names, the host’s currently playing item and the shared queue.
+SpotifyP2P reads your display name through Spicetify when you open the starting panel. That name stays fixed for the session. The host sees a guest’s name when the guest requests to join. After approval, the guest receives the host’s name and the group sees the guest’s name. Your own display name stays out of the extension’s saved preferences. A friend who saves your pairing can keep a local label based on your name.
+
+Names, queue edits, playback commands, quality reports and new pairing keys travel over direct data channels. The extension does not send Spotify credentials or audio to PeerJS. Approved participants receive the host’s currently playing item and the shared queue.
 
 Saved friends use a random pairing key and Web Crypto challenge responses on repeat joins. A successful check establishes possession of the saved key. Keep your device trusted. Names and pairing keys are in local storage, accessible to other code with access to that Spotify profile. Saving requires Web Crypto and writable local storage.
 

@@ -34,7 +34,7 @@ function newRoom(host) {
     leave();
     const owner = {
         host, links: new Set(), timers: createTimerRegistry(), serial: 0,
-        name: prefs.name || (host ? 'Host' : 'Guest'), invite: null,
+        name: spotifyName || (host ? 'Host' : 'Guest'), invite: null,
         revision: 0, queue: null, progress: null, queuedEdits: 0, queueTail: Promise.resolve(),
         queuedControls: 0, controlTail: Promise.resolve(), changingTrack: null
     };

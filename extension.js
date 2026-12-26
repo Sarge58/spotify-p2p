@@ -16,12 +16,14 @@
         <button id="p2p-close" class="icon" aria-label="Close panel">✕</button>
     </header>
     <div class="body">
-        <section id="p2p-home">
+        <fieldset id="p2p-home">
             <h2>Listen together</h2>
             <p class="hint">Share one code with up to six friends. You approve each person who joins.</p>
-            <label for="p2p-name">Display name <span class="muted"> · Optional</span></label>
-            <input id="p2p-name" type="text" maxlength="32" placeholder="Host or Guest" autocomplete="off">
-            <p class="small">Shown to your group. Saved on this device.</p>
+            <div class="identity" role="status">
+                <span id="p2p-name-label" class="muted">Spotify display name</span>
+                <strong id="p2p-display-name" dir="auto"></strong>
+            </div>
+            <p class="small">The host sees your name when you request to join. The group sees it after approval.</p>
             <button id="p2p-quick-host" class="primary">Host Session</button>
             <div class="or">or join</div>
             <form id="p2p-quick-form">
@@ -36,7 +38,7 @@
                 <p class="small">One friend hosts first. The other selects Join.</p>
                 <div id="p2p-friend-list"></div>
             </div>
-        </section>
+        </fieldset>
         <section id="p2p-host" hidden>
             <div class="row title">
                 <h2>Your session</h2>
@@ -121,6 +123,12 @@
     background: #121212; border-bottom: 1px solid #303030;
 }
 #spotify-p2p-panel .body { padding: 20px; }
+#spotify-p2p-panel #p2p-home { border: 0; padding: 0; margin: 0; min-width: 0; }
+#spotify-p2p-panel .identity {
+    display: flex; flex-direction: column; gap: 2px; padding: 10px 14px;
+    border-radius: 9px; background: #212121; overflow-wrap: anywhere;
+}
+#spotify-p2p-panel .identity strong { font-size: 16px; }
 #spotify-p2p-panel h2, #spotify-p2p-panel h3 { margin: 0; font-weight: 750; color: white; }
 #spotify-p2p-panel h2 { font-size: 23px; line-height: 1.2; letter-spacing: -.7px; }
 #spotify-p2p-panel h3 { font-size: 17px; }
@@ -414,17 +422,16 @@
     }
 
     // src/friends.js
-    // Pairing is opt-in on both devices. No Spotify identity, audio, IP, invite
-    // history or queue is stored. Saved names are local labels, never credentials.
+    // Pairing is opt-in on both devices. Only friend labels and pairing keys
+    // are stored here. The current listener's display name stays in memory.
     const SETTINGS_KEY = 'spotify-p2p:preferences:v1';
     const MAX_FRIENDS = 32;
     let prefs;
 
     function readPrefs() {
-        const result = { name: '', friends: [] };
+        const result = { friends: [] };
         try {
             const saved = JSON.parse(root.localStorage.getItem(SETTINGS_KEY));
-            result.name = cleanName(saved?.name, '').slice(0, 32);
             if (Array.isArray(saved?.friends)) {
                 for (const contact of saved.friends) {
                     if (result.friends.length >= MAX_FRIENDS) break;
@@ -432,6 +439,11 @@
                         result.friends.push({ name: cleanName(contact.name, 'Friend'), key: contact.key });
                     }
                 }
+            }
+            // Retire the old manual name without rewriting any saved pairings.
+            if (isRecord(saved) && Object.hasOwn(saved, 'name')) {
+                delete saved.name;
+                root.localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
             }
         } catch { /* Pairing with a fresh code still works without storage. */ }
         return result;
@@ -1052,7 +1064,7 @@
         leave();
         const owner = {
             host, links: new Set(), timers: createTimerRegistry(), serial: 0,
-            name: prefs.name || (host ? 'Host' : 'Guest'), invite: null,
+            name: spotifyName || (host ? 'Host' : 'Guest'), invite: null,
             revision: 0, queue: null, progress: null, queuedEdits: 0, queueTail: Promise.resolve(),
             queuedControls: 0, controlTail: Promise.resolve(), changingTrack: null
         };
@@ -1592,6 +1604,30 @@
     const $ = id => document.getElementById(id === 'spotify-p2p-panel' ? id : 'p2p-' + id);
     const visible = (id, show) => { $(id).hidden = !show; };
     let toastTimer;
+    let spotifyName = '';
+    let nameRequest = 0;
+
+    async function refreshSpotifyName() {
+        const request = ++nameRequest;
+        const home = $('home');
+        home.disabled = true;
+        $('name-label').textContent = 'Spotify display name';
+        $('display-name').textContent = 'Checking profile…';
+        let name = '';
+        try {
+            const user = await withTimeout(Spicetify.Platform.UserAPI?.getUser?.(), 1500);
+            const display = cleanName(user?.displayName ?? user?.display_name, '');
+            // Some desktop versions substitute the login ID for a missing name.
+            if (display && ![user.username, user.id, user.accountId, user.email, user.uri].includes(display)) {
+                name = display;
+            }
+        } catch { /* An unavailable profile must not prevent joining. */ }
+        if (disposed || request !== nameRequest) return;
+        spotifyName = name;
+        if (!name) $('name-label').textContent = 'Spotify name unavailable';
+        $('display-name').textContent = name || 'Host or Guest';
+        home.disabled = false;
+    }
 
     function element(tag, className, text) {
         const node = document.createElement(tag);
@@ -1631,7 +1667,7 @@
     }
 
     function setJoining(busy) {
-        for (const id of ['quick-host', 'pin', 'quick-join', 'name']) $(id).disabled = busy;
+        for (const id of ['quick-host', 'pin', 'quick-join']) $(id).disabled = busy;
         visible('cancel', busy);
         visible('friends', !busy && !!prefs.friends.length);
     }
@@ -1654,7 +1690,6 @@
             'now-playing', 'host-now-playing']) visible(id, false);
         $('sync-btn').disabled = true;
         $('session-reconnect').onclick = null;
-        $('name').value = prefs.name;
         $('version').textContent = 'Protocol ' + PROTOCOL_VERSION;
         renderFriends();
     }
@@ -1898,6 +1933,7 @@
         const opened = panel.classList.toggle('open');
         panel.inert = !opened;
         topbarButton?.element?.setAttribute('aria-expanded', String(opened));
+        if (opened && !room && !$('home').hidden) void refreshSpotifyName();
         if (opened && room?.invite) tickInvite(room.invite);
         if (opened && room) refreshVolume();
     }
@@ -1916,16 +1952,17 @@
             if (event.key === 'Escape' && event.target.tagName !== 'INPUT') togglePanel();
             event.stopPropagation();
         };
-        $('name').oninput = event => {
-            prefs.name = cleanName(event.target.value, '').slice(0, 32);
-            persistPrefs();
-        };
         $('quick-host').onclick = () => startQuick();
         $('quick-form').onsubmit = event => {
             event.preventDefault();
             if (!room) startQuick($('pin').value);
         };
-        for (const id of ['cancel', 'host-leave', 'session-leave']) $(id).onclick = leave;
+        for (const id of ['cancel', 'host-leave', 'session-leave']) {
+            $(id).onclick = () => {
+                leave();
+                void refreshSpotifyName();
+            };
+        }
         $('close-invites').onclick = () => closeInvites('Invitations closed. Connected guests stay in the session.');
         $('copy-pin').onclick = () => copyCode('invite');
         $('host-reconnect').onclick = () => startQuick();

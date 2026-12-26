@@ -8,12 +8,14 @@
         <button id="p2p-close" class="icon" aria-label="Close panel">✕</button>
     </header>
     <div class="body">
-        <section id="p2p-home">
+        <fieldset id="p2p-home">
             <h2>Listen together</h2>
             <p class="hint">Share one code with up to six friends. You approve each person who joins.</p>
-            <label for="p2p-name">Display name <span class="muted"> · Optional</span></label>
-            <input id="p2p-name" type="text" maxlength="32" placeholder="Host or Guest" autocomplete="off">
-            <p class="small">Shown to your group. Saved on this device.</p>
+            <div class="identity" role="status">
+                <span id="p2p-name-label" class="muted">Spotify display name</span>
+                <strong id="p2p-display-name" dir="auto"></strong>
+            </div>
+            <p class="small">The host sees your name when you request to join. The group sees it after approval.</p>
             <button id="p2p-quick-host" class="primary">Host Session</button>
             <div class="or">or join</div>
             <form id="p2p-quick-form">
@@ -28,7 +30,7 @@
                 <p class="small">One friend hosts first. The other selects Join.</p>
                 <div id="p2p-friend-list"></div>
             </div>
-        </section>
+        </fieldset>
         <section id="p2p-host" hidden>
             <div class="row title">
                 <h2>Your session</h2>

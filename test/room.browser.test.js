@@ -101,7 +101,7 @@ test('mutual save, extension reload, private invite in reverse roles and local f
         await page.click('#spotify-p2p-topbar-toggle');
         await page.waitForSelector('#p2p-friends');
     }
-    assert.equal(await a.inputValue('#p2p-name'), 'Ada');
+    assert.equal(await a.textContent('#p2p-display-name'), 'Ada');
     assert.equal(clients.size, 0);
     await b.locator('#p2p-friend-list').getByText('Host', { exact: true }).click();
     await b.waitForSelector('#p2p-countdown:has-text(":")');

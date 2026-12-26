@@ -1,14 +1,13 @@
-// Pairing is opt-in on both devices. No Spotify identity, audio, IP, invite
-// history or queue is stored. Saved names are local labels, never credentials.
+// Pairing is opt-in on both devices. Only friend labels and pairing keys
+// are stored here. The current listener's display name stays in memory.
 const SETTINGS_KEY = 'spotify-p2p:preferences:v1';
 const MAX_FRIENDS = 32;
 let prefs;
 
 function readPrefs() {
-    const result = { name: '', friends: [] };
+    const result = { friends: [] };
     try {
         const saved = JSON.parse(root.localStorage.getItem(SETTINGS_KEY));
-        result.name = cleanName(saved?.name, '').slice(0, 32);
         if (Array.isArray(saved?.friends)) {
             for (const contact of saved.friends) {
                 if (result.friends.length >= MAX_FRIENDS) break;
@@ -16,6 +15,11 @@ function readPrefs() {
                     result.friends.push({ name: cleanName(contact.name, 'Friend'), key: contact.key });
                 }
             }
+        }
+        // Retire the old manual name without rewriting any saved pairings.
+        if (isRecord(saved) && Object.hasOwn(saved, 'name')) {
+            delete saved.name;
+            root.localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
         }
     } catch { /* Pairing with a fresh code still works without storage. */ }
     return result;

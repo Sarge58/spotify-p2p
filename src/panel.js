@@ -1,6 +1,30 @@
 const $ = id => document.getElementById(id === 'spotify-p2p-panel' ? id : 'p2p-' + id);
 const visible = (id, show) => { $(id).hidden = !show; };
 let toastTimer;
+let spotifyName = '';
+let nameRequest = 0;
+
+async function refreshSpotifyName() {
+    const request = ++nameRequest;
+    const home = $('home');
+    home.disabled = true;
+    $('name-label').textContent = 'Spotify display name';
+    $('display-name').textContent = 'Checking profile…';
+    let name = '';
+    try {
+        const user = await withTimeout(Spicetify.Platform.UserAPI?.getUser?.(), 1500);
+        const display = cleanName(user?.displayName ?? user?.display_name, '');
+        // Some desktop versions substitute the login ID for a missing name.
+        if (display && ![user.username, user.id, user.accountId, user.email, user.uri].includes(display)) {
+            name = display;
+        }
+    } catch { /* An unavailable profile must not prevent joining. */ }
+    if (disposed || request !== nameRequest) return;
+    spotifyName = name;
+    if (!name) $('name-label').textContent = 'Spotify name unavailable';
+    $('display-name').textContent = name || 'Host or Guest';
+    home.disabled = false;
+}
 
 function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -40,7 +64,7 @@ function view(name) {
 }
 
 function setJoining(busy) {
-    for (const id of ['quick-host', 'pin', 'quick-join', 'name']) $(id).disabled = busy;
+    for (const id of ['quick-host', 'pin', 'quick-join']) $(id).disabled = busy;
     visible('cancel', busy);
     visible('friends', !busy && !!prefs.friends.length);
 }
@@ -63,7 +87,6 @@ function resetPanel() {
         'now-playing', 'host-now-playing']) visible(id, false);
     $('sync-btn').disabled = true;
     $('session-reconnect').onclick = null;
-    $('name').value = prefs.name;
     $('version').textContent = 'Protocol ' + PROTOCOL_VERSION;
     renderFriends();
 }
@@ -307,6 +330,7 @@ function togglePanel() {
     const opened = panel.classList.toggle('open');
     panel.inert = !opened;
     topbarButton?.element?.setAttribute('aria-expanded', String(opened));
+    if (opened && !room && !$('home').hidden) void refreshSpotifyName();
     if (opened && room?.invite) tickInvite(room.invite);
     if (opened && room) refreshVolume();
 }
@@ -325,16 +349,17 @@ function createUI() {
         if (event.key === 'Escape' && event.target.tagName !== 'INPUT') togglePanel();
         event.stopPropagation();
     };
-    $('name').oninput = event => {
-        prefs.name = cleanName(event.target.value, '').slice(0, 32);
-        persistPrefs();
-    };
     $('quick-host').onclick = () => startQuick();
     $('quick-form').onsubmit = event => {
         event.preventDefault();
         if (!room) startQuick($('pin').value);
     };
-    for (const id of ['cancel', 'host-leave', 'session-leave']) $(id).onclick = leave;
+    for (const id of ['cancel', 'host-leave', 'session-leave']) {
+        $(id).onclick = () => {
+            leave();
+            void refreshSpotifyName();
+        };
+    }
     $('close-invites').onclick = () => closeInvites('Invitations closed. Connected guests stay in the session.');
     $('copy-pin').onclick = () => copyCode('invite');
     $('host-reconnect').onclick = () => startQuick();

@@ -6,7 +6,7 @@ const uri = n => 'spotify:track:' + String(n).padStart(22, '0');
 
 // The fixture does not load Spotify, play audio, contact STUN servers or
 // connect to PeerJS Cloud. Only the browser-to-browser data path is real.
-function installPlayer({ volume, initialQueue, delay }) {
+function installPlayer({ volume, initialQueue, delay, profile, preferences }) {
     const uri = n => 'spotify:track:' + String(n).padStart(22, '0');
     const item = (id, uid = '') => ({
         name: 'Track ' + Number(id.split(':').at(-1)), uri: id, uid,
@@ -122,8 +122,9 @@ function installPlayer({ volume, initialQueue, delay }) {
             fire('queue_update');
         }
     };
+    if (preferences) localStorage.setItem('spotify-p2p:preferences:v1', JSON.stringify(preferences));
     window.Spicetify = {
-        Platform: { PlayerAPI: api },
+        Platform: { PlayerAPI: api, UserAPI: { getUser: async () => profile } },
         Player: player,
         Topbar: { Button: class {
             constructor(name, icon, toggle) {
@@ -149,7 +150,9 @@ async function setup(t, { collisions = 0 } = {}) {
         await browser.close();
         assert.deepEqual(errors, []);
     });
-    async function client(name, { volume = .5, initialQueue = [], delay = 0 } = {}) {
+    async function client(name, {
+        volume = .5, initialQueue = [], delay = 0, profile = { displayName: name }, preferences
+    } = {}) {
         const context = await browser.newContext({ viewport: { width: 880, height: 900 } });
         context.setDefaultTimeout(6000);
         await context.routeWebSocket('**/*', socket => {
@@ -179,10 +182,10 @@ async function setup(t, { collisions = 0 } = {}) {
         const page = await context.newPage();
         page.on('pageerror', error => errors.push(name + ': ' + error.message));
         await page.goto('https://local.test/');
-        await page.evaluate(installPlayer, { volume, initialQueue, delay });
+        await page.evaluate(installPlayer, { volume, initialQueue, delay, profile, preferences });
         await page.addScriptTag({ path: 'extension.js' });
         await page.click('#spotify-p2p-topbar-toggle');
-        if (name) await page.fill('#p2p-name', name);
+        await page.waitForSelector('#p2p-home:enabled');
         return page;
     }
     return { client, clients, signaling, errors };
