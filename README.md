@@ -112,7 +112,7 @@ The test suite includes protocol unit tests and an in-memory two-peer integratio
 
 The installable `extension.js` includes PeerJS and its license notices. Run `npm ci` and `npm run bundle` after updating the pinned library. The bundle loads only on quick pairing.
 
-For the two-client browser test, run `npm ci`, `npx playwright install chromium` and `npm run test:browser`. It uses real WebRTC in Chromium, a local signaling fixture and simulated Spotify players. GitHub Actions runs both suites on pushes to `main` and pull requests.
+For the two-client browser test, run `npm ci`, `npx playwright install chromium` and `npm run test:browser`. It uses real WebRTC in Chromium, a local signaling fixture and simulated Spotify players. GitHub Actions runs `npm test` on pushes to `main` and pull requests. Run the browser test locally.
 
 ## Troubleshooting
 
