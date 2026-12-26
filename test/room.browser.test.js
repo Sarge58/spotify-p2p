@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { setup, invite, approve, uri } = require('./browser-fixture');
+const { setup, groupCode, joinWithCode, invite, approve, uri } = require('./browser-fixture');
 
 test('independent approvals, group fan-out, rejection and member cleanup', async t => {
     const { client, clients, signaling } = await setup(t);
@@ -8,10 +8,10 @@ test('independent approvals, group fan-out, rejection and member cleanup', async
     const b = await client('Bea');
     const c = await client('Chris');
     const other = await client('<i>untrusted</i>');
-    await invite(host, b, true);
-    assert.equal(await host.textContent('#p2p-request-name'), 'Bea');
+    const code = await invite(host, b, true);
+    assert.equal(await host.textContent('.request-name'), 'Bea');
     await approve(host, b);
-    await invite(host, c);
+    assert.equal(await invite(host, c), code);
     assert.equal(await c.isVisible('#p2p-queue'), false);
     assert.equal(await c.isVisible('#p2p-now-playing'), false);
     await host.evaluate(() => action('play'));
@@ -20,13 +20,13 @@ test('independent approvals, group fan-out, rejection and member cleanup', async
     await approve(host, c);
     await c.waitForFunction(() => action('isPlaying'));
     await b.waitForSelector('#p2p-listeners:has-text("Chris")');
-    await invite(host, other);
-    assert.equal(await host.textContent('#p2p-request-name'), '<i>untrusted</i>');
-    assert.equal(await host.locator('#p2p-request-name i').count(), 0);
-    await host.click('#p2p-host-reject');
+    assert.equal(await invite(host, other), code);
+    assert.equal(await host.textContent('.request-name'), '<i>untrusted</i>');
+    assert.equal(await host.locator('.request-name i').count(), 0);
+    await host.click('.request .reject');
     await other.waitForSelector('#p2p-session-reconnect');
     assert.equal(await host.locator('#p2p-host-guests .peer').count(), 2);
-    assert.equal(clients.size, 0);
+    assert.equal(clients.size, 1);
     for (const page of [host, b, c]) await page.evaluate(() => { calls.length = 0; });
     await b.evaluate(() => action('pause'));
     await c.waitForFunction(() => !action('isPlaying'));
@@ -106,7 +106,7 @@ test('mutual save, extension reload, private invite in reverse roles and local f
     await b.locator('#p2p-friend-list').getByText('Host', { exact: true }).click();
     await b.waitForSelector('#p2p-countdown:has-text(":")');
     await a.locator('#p2p-friend-list').getByText('Join', { exact: true }).click();
-    await b.waitForSelector('#p2p-request-info:has-text("verified")');
+    await b.waitForSelector('.request .verified:has-text("verified")');
     assert.equal(await a.isVisible('#p2p-now-playing'), false);
     await approve(b, a);
     assert.equal(clients.size, 0);
@@ -173,6 +173,7 @@ test('transient WebRTC interruption restores the session and queue without anoth
     const guest = await client('Bob');
     await invite(host, guest, true);
     await approve(host, guest);
+    await host.click('#p2p-close-invites');
     const signals = signaling.length;
     for (const page of [guest, host]) {
         await page.evaluate(() => {
@@ -211,15 +212,17 @@ test('countdown follows the deadline even while closed and a second expired invi
     const guest = await client('Zoë');
     await invite(host, guest, true);
     await approve(host, guest);
-    await host.clock.install();
+    await host.click('#p2p-close-invites');
+    const start = await host.evaluate(() => Date.now());
+    await host.clock.setFixedTime(start);
     await host.click('#p2p-host-reconnect');
     await host.waitForSelector('#p2p-copy-pin:enabled');
     assert.equal(await host.textContent('#p2p-countdown'), '5:00');
     await host.click('#p2p-close');
-    await host.clock.fastForward(120010);
+    await host.clock.setFixedTime(start + 120000);
     await host.click('#spotify-p2p-topbar-toggle');
     assert.equal(await host.textContent('#p2p-countdown'), '3:00');
-    await host.clock.fastForward(180000);
+    await host.clock.setFixedTime(start + 300000);
     await host.waitForSelector('#p2p-host-note:has-text("expired")');
     await host.evaluate(() => action('play'));
     await guest.waitForFunction(() => action('isPlaying'));
@@ -239,7 +242,7 @@ test('unapproved requests cannot edit the queue, control playback or save a cont
         testSend({ type: 'profile', profile: { name: 'Substituted name' } });
     }, uri(8));
     await guest.waitForTimeout(180);
-    assert.equal(await host.textContent('#p2p-request-name'), 'Guest 1');
+    assert.equal(await host.textContent('.request-name'), 'Guest 1');
     assert.deepEqual(await host.evaluate(() => [calls, sent]), [[], []]);
     assert.equal(await host.isVisible('#p2p-controls'), false);
     await approve(host, guest);
@@ -276,17 +279,23 @@ test('closely spaced adds serialize and a stale move cannot change the next item
     assert.equal(await host.evaluate(() => calls.some(c => c[0] === 'reorder')), false);
 });
 
-test('full group has isolated connections and can replace a departing member', async t => {
+test('six concurrent requests reserve six spots, close on approval and allow later replacement', async t => {
     const { client, clients } = await setup(t);
     const host = await client('Morgan');
-    const guests = [];
-    for (let i = 0; i < 6; i++) {
-        const guest = await client('Friend ' + i);
-        await invite(host, guest, i === 0);
-        await approve(host, guest);
-        guests.push(guest);
-    }
+    const guests = await Promise.all(Array.from({ length: 6 }, (_, i) => client('Friend ' + i)));
+    const extra = await client('Extra');
+    const code = await groupCode(host, true);
+    await Promise.all(guests.map(guest => joinWithCode(guest, code)));
+    await host.waitForSelector('.request:nth-child(6)');
+    await extra.fill('#p2p-pin', code);
+    await extra.click('#p2p-quick-join');
+    await extra.waitForSelector('#p2p-connection-label2:has-text("All guest spots are taken")');
+    assert.equal(await extra.isVisible('#p2p-controls'), false);
+    assert.equal(await host.locator('.request').count(), 6);
+    assert.equal(await host.textContent('#p2p-invite'), code);
+    for (const guest of guests) await approve(host, guest);
     assert.equal(clients.size, 0);
+    assert.equal(await host.isVisible('#p2p-invite-box'), false);
     assert.equal(await host.locator('#p2p-host-guests .peer').count(), 6);
     assert.equal(await host.isVisible('#p2p-host-reconnect'), false);
     await guests[3].evaluate(() => action('play'));
@@ -319,33 +328,21 @@ test('a slow host does not send guests back to the previous song during a reques
     assert.deepEqual(await guest.evaluate(() => sent.filter(m => m.type === 'control').map(m => m.action)), ['play-uri']);
 });
 
-test('a canceled extra invite and a manual guest do not reset the initial quick connection', async t => {
-    const { client, signaling, clients } = await setup(t);
+test('new invitations can close independently of earlier guests', async t => {
+    const { client, clients } = await setup(t);
     const host = await client('Taylor');
     const guest = await client('Ollie');
-    const manual = await client('Jules');
+    const other = await client('Jules');
     await invite(host, guest, true);
     await approve(host, guest);
-    await host.click('#p2p-host-reconnect');
-    await host.waitForSelector('#p2p-copy-pin:enabled');
-    await host.click('#p2p-cancel-invite');
-    await host.click('#p2p-more-invites summary');
-    await host.click('#p2p-alternate');
-    await host.waitForSelector('#p2p-host-copy:enabled');
-    const packets = signaling.length;
-    await manual.click('#p2p-advanced summary');
-    await manual.click('#p2p-join-btn');
-    await manual.fill('#p2p-join-offer', await host.textContent('#p2p-host-offer'));
-    await manual.click('#p2p-join-connect');
-    await manual.waitForSelector('#p2p-join-copy');
-    await host.fill('#p2p-host-answer', await manual.textContent('#p2p-join-answer'));
-    await host.click('#p2p-host-accept');
-    await approve(host, manual);
-    await manual.evaluate(() => action('play'));
+    await host.click('#p2p-close-invites');
+    await invite(host, other);
+    await host.click('#p2p-close-invites');
+    await approve(host, other);
+    await other.evaluate(() => action('play'));
     await guest.waitForFunction(() => action('isPlaying'));
-    assert.equal(signaling.length, packets);
     assert.equal(clients.size, 0);
-    await manual.click('#p2p-session-leave');
+    await other.click('#p2p-session-leave');
     await host.waitForSelector('#p2p-connection-label:has-text("1 / 6")');
     await host.evaluate(() => action('pause'));
     await guest.waitForFunction(() => !action('isPlaying'));

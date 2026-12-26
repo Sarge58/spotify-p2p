@@ -24,13 +24,12 @@
 #spotify-p2p-panel .small { font-size: 12px; margin: 5px 0 10px; }
 #spotify-p2p-panel p:empty { display: none; }
 #spotify-p2p-panel label { font-weight: 650; font-size: 13px; display: block; }
-#spotify-p2p-panel input:not([type=range]), #spotify-p2p-panel textarea, #spotify-p2p-panel .long-code {
+#spotify-p2p-panel input:not([type=range]) {
     width: 100%; min-width: 0; padding: 11px 12px; margin: 6px 0; display: block;
     color: white; background: #1a1a1a; border: 1px solid #555; border-radius: 7px;
-    font: inherit; user-select: text; resize: vertical;
+    font: inherit; user-select: text;
 }
-#spotify-p2p-panel input::placeholder, #spotify-p2p-panel textarea::placeholder { color: #999; }
-#spotify-p2p-panel .long-code { white-space: nowrap; overflow: auto; user-select: all; }
+#spotify-p2p-panel input::placeholder { color: #999; }
 #spotify-p2p-panel input#p2p-pin, #spotify-p2p-panel #p2p-invite {
     text-align: center; font: bold 28px/1.25 ui-monospace, monospace;
     letter-spacing: 6px; padding-left: 16px; font-variant-numeric: tabular-nums;
@@ -44,7 +43,6 @@
 #spotify-p2p-panel .invite .row { justify-content: space-between; }
 #spotify-p2p-panel .invite .row span { margin: 0; }
 #spotify-p2p-panel #p2p-countdown { color: white; font-variant-numeric: tabular-nums; }
-#spotify-p2p-panel #p2p-request-name { font-size: 20px; }
 #spotify-p2p-panel button {
     display: block; border: 0; width: 100%; margin: 6px 0; padding: 12px 10px;
     background: #303030; color: white; border-radius: 30px; cursor: pointer;
@@ -100,3 +98,11 @@
 #spotify-p2p-panel #p2p-version { font-size: 11px; color: #aaa; }
 #spotify-p2p-panel .row.friend { flex-wrap: wrap; }
 #spotify-p2p-panel .row.friend strong { min-width: 65px; }
+
+#p2p-host-approval { margin: 16px 0; }
+#p2p-requests { max-height: 42vh; overflow-y: auto; }
+#spotify-p2p-panel .request .title { margin-bottom: 5px; }
+#spotify-p2p-panel .request-name { min-width: 0; overflow-wrap: anywhere; }
+#spotify-p2p-panel .request-id { letter-spacing: 1px; color: #ccc; font-size: 13px; }
+#spotify-p2p-panel .request .row button { padding: 8px; }
+#spotify-p2p-panel .invite p.small { margin: 9px 0 0; }

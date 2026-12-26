@@ -50,10 +50,10 @@ function init() {
 
 if (isCommonJS) {
     module.exports = {
-        PROTOCOL_VERSION, ProtocolError, createPeerMessage, createSessionTracker,
-        createTimerRegistry, createSessionId, createSignalEnvelope, decode, encode,
-        getSignalErrorMessage, hasIceCandidate, isFinitePosition, isPlayableSpotifyUri,
-        normalizeProfile, parseSignalEnvelope, validateControlMessage, validatePeerMessage,
+        PROTOCOL_VERSION, createPeerMessage, createSessionTracker,
+        createTimerRegistry, createSessionId,
+        isFinitePosition, isPlayableSpotifyUri,
+        normalizeProfile, validateControlMessage, validatePeerMessage,
         validateSyncState, validateQueueEdit, validateQueueSnapshot, parseQueueInput,
         targetPosition, shouldCorrect, timeLeft, median, DRIFT_THRESHOLD, MAX_QUEUE, MAX_GUESTS
     };

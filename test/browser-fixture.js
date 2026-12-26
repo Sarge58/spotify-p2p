@@ -140,7 +140,7 @@ function installPlayer({ volume, initialQueue, delay }) {
     };
 }
 
-async function setup(t) {
+async function setup(t, { collisions = 0 } = {}) {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
     const clients = new Map();
     const signaling = [];
@@ -157,6 +157,10 @@ async function setup(t) {
             assert.equal(url.hostname, '0.peerjs.com');
             const id = url.searchParams.get('id');
             signaling.push(id);
+            if (collisions > 0 && id.startsWith('spotify-p2p-')) {
+                collisions--;
+                return socket.send(JSON.stringify({ type: 'ID-TAKEN' }));
+            }
             if (clients.has(id)) return socket.send(JSON.stringify({ type: 'ID-TAKEN' }));
             clients.set(id, socket);
             socket.onClose(() => clients.delete(id));
@@ -184,22 +188,40 @@ async function setup(t) {
     return { client, clients, signaling, errors };
 }
 
-async function invite(host, guest, first = false) {
-    await host.click(first ? '#p2p-quick-host' : '#p2p-host-reconnect');
+async function groupCode(host, first = false) {
+    if (first) await host.click('#p2p-quick-host');
+    else if (!await host.isVisible('#p2p-invite-box')) await host.click('#p2p-host-reconnect');
     await host.waitForSelector('#p2p-copy-pin:enabled');
     const code = await host.textContent('#p2p-invite');
     assert.match(code, /^\d{6}$/);
-    await guest.fill('#p2p-pin', code);
-    await guest.press('#p2p-pin', 'Enter');
-    await host.waitForSelector('#p2p-host-approve:enabled');
-    await guest.waitForSelector('#p2p-connection-label2:has-text("Waiting for host approval")');
     return code;
 }
 
+async function joinWithCode(guest, code) {
+    await guest.fill('#p2p-pin', code);
+    await guest.press('#p2p-pin', 'Enter');
+    await guest.waitForSelector('#p2p-connection-label2:has-text("Waiting for host approval")');
+}
+
+async function invite(host, guest, first = false) {
+    const code = await groupCode(host, first);
+    await joinWithCode(guest, code);
+    await host.waitForSelector('.request .approve:enabled');
+    return code;
+}
+
+async function requestFor(host, guest) {
+    const label = await guest.textContent('#p2p-connection-label2');
+    const id = label.match(/Request ([a-zA-Z0-9_-]{5})$/)?.[1];
+    assert.ok(id, 'The guest must be able to confirm their request ID');
+    return host.locator('.request').filter({ has: host.getByText(id, { exact: true }) });
+}
+
 async function approve(host, guest) {
-    await host.click('#p2p-host-approve');
+    const card = await requestFor(host, guest);
+    await card.locator('.approve').click();
     await guest.waitForSelector('#p2p-sync-btn:enabled');
     await guest.waitForSelector('#p2p-now-playing');
 }
 
-module.exports = { setup, invite, approve, uri };
+module.exports = { setup, groupCode, joinWithCode, invite, requestFor, approve, uri };

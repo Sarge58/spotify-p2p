@@ -7,10 +7,6 @@ const {
     PROTOCOL_VERSION,
     createPeerMessage,
     createSessionId,
-    createSignalEnvelope,
-    decode,
-    encode,
-    parseSignalEnvelope,
     validatePeerMessage
 } = require('../extension.js');
 
@@ -33,19 +29,8 @@ class InMemoryPeer {
     }
 }
 
-test('host and guest complete a versioned session flow', async () => {
+test('host and guest complete a versioned session flow', () => {
     const sessionId = createSessionId();
-    const offer = { type: 'offer', sdp: 'v=0\r\na=setup:actpass\r\n' };
-    const offerCode = await encode(createSignalEnvelope(offer, sessionId));
-
-    const guestSignal = parseSignalEnvelope(await decode(offerCode), 'offer');
-    assert.equal(guestSignal.sessionId, sessionId);
-
-    const answer = { type: 'answer', sdp: 'v=0\r\na=setup:active\r\n' };
-    const answerCode = await encode(createSignalEnvelope(answer, guestSignal.sessionId));
-    const hostSignal = parseSignalEnvelope(await decode(answerCode), 'answer', sessionId);
-    assert.deepEqual(hostSignal.description, answer);
-
     const host = new InMemoryPeer('host', sessionId);
     const guest = new InMemoryPeer('guest', sessionId);
 
@@ -83,10 +68,10 @@ test('stale sessions and incompatible clients cannot cross the boundary', () => 
 
     assert.equal(validatePeerMessage(JSON.parse(staleMessage), 'host', currentSession), null);
 
-    const incompatibleOffer = {
-        ...createSignalEnvelope({ type: 'offer', sdp: 'v=0\r\n' }, currentSession),
+    const incompatible = {
+        ...createPeerMessage({ type: 'control', action: 'next' }, currentSession),
         protocol: PROTOCOL_VERSION + 1
     };
-    assert.throws(() => parseSignalEnvelope(incompatibleOffer, 'offer'), { code: 'version-mismatch' });
+    assert.equal(validatePeerMessage(incompatible, 'host', currentSession), null);
     assert.equal(host.received.length, 0);
 });

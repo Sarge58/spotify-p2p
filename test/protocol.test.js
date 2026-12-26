@@ -4,17 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-    PROTOCOL_VERSION,
     createPeerMessage,
     createSessionTracker,
     createTimerRegistry,
     createSessionId,
-    createSignalEnvelope,
-    decode,
-    encode,
-    hasIceCandidate,
     normalizeProfile,
-    parseSignalEnvelope,
     validateControlMessage,
     validatePeerMessage,
     validateSyncState
@@ -34,21 +28,6 @@ function validState(overrides = {}) {
         ...overrides
     };
 }
-
-test('signaling descriptions survive an encode/decode round trip', async () => {
-    const description = { type: 'offer', sdp: 'v=0\r\na=ice-ufrag:test\r\n' };
-    assert.deepEqual(await decode(await encode(description)), description);
-});
-
-test('signaling envelopes carry a protocol version and session identity', () => {
-    const description = { type: 'offer', sdp: 'v=0\r\n' };
-    const envelope = createSignalEnvelope(description, SESSION_ID);
-    assert.equal(envelope.protocol, PROTOCOL_VERSION);
-    assert.deepEqual(parseSignalEnvelope(envelope, 'offer'), {
-        description,
-        sessionId: SESSION_ID
-    });
-});
 
 test('session identifiers are random base64url values', () => {
     const first = createSessionId();
@@ -91,39 +70,13 @@ test('timer registry replaces and clears lifecycle notices', () => {
     assert.equal(scheduled.size, 0);
 });
 
-test('signaling rejects incompatible versions and stale responses', () => {
-    const description = { type: 'answer', sdp: 'v=0\r\n' };
-    const envelope = createSignalEnvelope(description, SESSION_ID);
-    assert.throws(
-        () => parseSignalEnvelope({ ...envelope, protocol: PROTOCOL_VERSION + 1 }, 'answer'),
-        { code: 'version-mismatch' }
-    );
-    assert.throws(
-        () => parseSignalEnvelope(envelope, 'answer', 'BBBBBBBBBBBBBBBBBBBBBB'),
-        { code: 'stale-session' }
-    );
-});
-
-test('oversized signaling input is rejected before decoding', async () => {
-    await assert.rejects(decode(`j.${'a'.repeat(250001)}`), /too large/);
-});
-
-test('compressed signaling cannot expand past the decoded size limit', async (context) => {
-    if (!globalThis.CompressionStream) context.skip('CompressionStream is unavailable');
-    const source = new TextEncoder().encode(JSON.stringify({ value: 'x'.repeat(250001) }));
-    const stream = new Blob([source]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-    const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
-    const code = `z.${Buffer.from(compressed).toString('base64url')}`;
-    await assert.rejects(decode(code), /too large/);
-});
-
-test('connection diagnostics require a gathered ICE candidate', () => {
-    assert.equal(hasIceCandidate({ localDescription: { sdp: 'v=0\r\na=ice-ufrag:test\r\n' } }), false);
-    assert.equal(hasIceCandidate({
-        localDescription: {
-            sdp: 'v=0\r\na=ice-ufrag:test\r\na=candidate:1 1 UDP 2122260223 192.0.2.1 5000 typ host\r\n'
-        }
-    }), true);
+test('only the designated guest accepts a host decision', () => {
+    for (const type of ['approved', 'declined', 'full']) {
+        const message = createPeerMessage({ type }, SESSION_ID);
+        assert.deepEqual(validatePeerMessage(message, 'guest', SESSION_ID), { type });
+        assert.equal(validatePeerMessage(message, 'host', SESSION_ID), null);
+        assert.equal(validatePeerMessage(message, 'guest', createSessionId()), null);
+    }
 });
 
 test('valid playback state is normalized', () => {
@@ -158,10 +111,7 @@ test('control messages use an allowlist and validate seek positions', () => {
 });
 
 test('messages are restricted by recipient role', () => {
-    const approved = createPeerMessage({ type: 'approved' }, SESSION_ID);
     const control = createPeerMessage({ type: 'control', action: 'next' }, SESSION_ID);
-    assert.equal(validatePeerMessage(approved, 'host', SESSION_ID), null);
-    assert.deepEqual(validatePeerMessage(approved, 'guest', SESSION_ID), { type: 'approved' });
     assert.equal(validatePeerMessage(control, 'guest', SESSION_ID), null);
     assert.deepEqual(validatePeerMessage(control, 'host', SESSION_ID), {
         type: 'control', action: 'next'

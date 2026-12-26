@@ -18,7 +18,7 @@
     <div class="body">
         <section id="p2p-home">
             <h2>Listen together</h2>
-            <p class="hint">PeerJS Cloud connects you, then disconnects. Playback stays peer-to-peer.</p>
+            <p class="hint">Share one code with up to six friends. You approve each person who joins.</p>
             <label for="p2p-name">Display name <span class="muted"> · Optional</span></label>
             <input id="p2p-name" type="text" maxlength="32" placeholder="Host or Guest" autocomplete="off">
             <p class="small">Shown to your group. Saved on this device.</p>
@@ -36,72 +36,38 @@
                 <p class="small">One friend hosts first. The other selects Join.</p>
                 <div id="p2p-friend-list"></div>
             </div>
-            <details id="p2p-advanced">
-                <summary>Advanced options</summary>
-                <p class="hint">Exchange long codes without PeerJS Cloud.</p>
-                <div class="row">
-                    <button id="p2p-host-btn">Host Manually</button>
-                    <button id="p2p-join-btn">Join Manually</button>
-                </div>
-            </details>
-        </section>
-        <section id="p2p-join" hidden>
-            <h2>Join manually</h2>
-            <label for="p2p-join-offer">Host's offer</label>
-            <textarea id="p2p-join-offer" placeholder="Paste the long code here…" rows="3"></textarea>
-            <button id="p2p-join-connect" class="primary">Generate Response</button>
-            <div id="p2p-join-response" hidden>
-                <p class="hint">Send this response to the host.</p>
-                <div id="p2p-join-answer" class="long-code"></div>
-                <button id="p2p-join-copy">Copy Response</button>
-            </div>
-            <p id="p2p-join-error-text" class="hint" role="status"></p>
-            <button id="p2p-join-back" class="danger">Back</button>
         </section>
         <section id="p2p-host" hidden>
             <div class="row title">
                 <h2>Your session</h2>
                 <span id="p2p-connection-label" class="status"></span>
             </div>
-            <div id="p2p-invite-box" class="invite">
+            <div id="p2p-invite-box" class="invite" hidden>
                 <div id="p2p-invite-hint" class="muted"></div>
                 <div id="p2p-invite"></div>
                 <div class="row">
                     <span class="small">Expires in <strong id="p2p-countdown" role="timer"></strong></span>
                     <button id="p2p-copy-pin" class="compact primary" disabled>Copy Code</button>
                 </div>
+                <p class="small">PeerJS Cloud stays connected while invitations are open. Playback stays direct.</p>
             </div>
-            <div id="p2p-manual-host" hidden>
-                <p class="hint">Send the offer to one friend.</p>
-                <div id="p2p-host-offer" class="long-code"></div>
-                <button id="p2p-host-copy" disabled>Copy Code</button>
-                <label for="p2p-host-answer">Friend's response</label>
-                <textarea id="p2p-host-answer" placeholder="Paste the response…" rows="3"></textarea>
-                <button id="p2p-host-accept" class="primary">Accept Answer</button>
-            </div>
+            <button id="p2p-close-invites" class="outline" hidden>Close invitations</button>
             <p id="p2p-host-note" class="hint" role="status"></p>
-            <div id="p2p-host-approval" class="invite" hidden>
-                <div class="small">Wants to join</div>
-                <strong id="p2p-request-name"></strong>
-                <p class="hint" id="p2p-request-info"></p>
-                <p class="small">Approved guests can control playback and edit your manually queued tracks.</p>
-                <div class="row">
-                    <button id="p2p-host-reject">Reject</button>
-                    <button id="p2p-host-approve" class="primary">Approve Guest</button>
-                </div>
+            <div id="p2p-host-approval" hidden>
+                <h3>Join requests <span id="p2p-request-count" class="muted"></span></h3>
+                <p class="small">Check names and request IDs with your friends. Approved guests can control playback and edit your queue.</p>
+                <div id="p2p-requests"></div>
             </div>
-            <button id="p2p-cancel-invite" class="outline" hidden>Cancel invite</button>
             <div id="p2p-host-session">
                 <div id="p2p-host-now-playing" class="track" hidden></div>
                 <div id="p2p-host-guests"></div>
                 <div class="row">
-                    <button id="p2p-host-reconnect" class="primary">Invite a friend</button>
+                    <button id="p2p-host-reconnect" class="primary">New group code</button>
                     <button id="p2p-host-sync" disabled>Sync Now</button>
                 </div>
                 <details id="p2p-more-invites">
-                    <summary>Other ways to invite</summary>
+                    <summary>Invite a saved friend</summary>
                     <div id="p2p-saved-invites"></div>
-                    <button id="p2p-alternate"></button>
                 </details>
             </div>
         </section>
@@ -165,13 +131,12 @@
 #spotify-p2p-panel .small { font-size: 12px; margin: 5px 0 10px; }
 #spotify-p2p-panel p:empty { display: none; }
 #spotify-p2p-panel label { font-weight: 650; font-size: 13px; display: block; }
-#spotify-p2p-panel input:not([type=range]), #spotify-p2p-panel textarea, #spotify-p2p-panel .long-code {
+#spotify-p2p-panel input:not([type=range]) {
     width: 100%; min-width: 0; padding: 11px 12px; margin: 6px 0; display: block;
     color: white; background: #1a1a1a; border: 1px solid #555; border-radius: 7px;
-    font: inherit; user-select: text; resize: vertical;
+    font: inherit; user-select: text;
 }
-#spotify-p2p-panel input::placeholder, #spotify-p2p-panel textarea::placeholder { color: #999; }
-#spotify-p2p-panel .long-code { white-space: nowrap; overflow: auto; user-select: all; }
+#spotify-p2p-panel input::placeholder { color: #999; }
 #spotify-p2p-panel input#p2p-pin, #spotify-p2p-panel #p2p-invite {
     text-align: center; font: bold 28px/1.25 ui-monospace, monospace;
     letter-spacing: 6px; padding-left: 16px; font-variant-numeric: tabular-nums;
@@ -185,7 +150,6 @@
 #spotify-p2p-panel .invite .row { justify-content: space-between; }
 #spotify-p2p-panel .invite .row span { margin: 0; }
 #spotify-p2p-panel #p2p-countdown { color: white; font-variant-numeric: tabular-nums; }
-#spotify-p2p-panel #p2p-request-name { font-size: 20px; }
 #spotify-p2p-panel button {
     display: block; border: 0; width: 100%; margin: 6px 0; padding: 12px 10px;
     background: #303030; color: white; border-radius: 30px; cursor: pointer;
@@ -240,11 +204,18 @@
 @media (min-width: 740px) { #p2p-toast.beside { right: 398px; } }
 #spotify-p2p-panel #p2p-version { font-size: 11px; color: #aaa; }
 #spotify-p2p-panel .row.friend { flex-wrap: wrap; }
-#spotify-p2p-panel .row.friend strong { min-width: 65px; }`;
+#spotify-p2p-panel .row.friend strong { min-width: 65px; }
+
+#p2p-host-approval { margin: 16px 0; }
+#p2p-requests { max-height: 42vh; overflow-y: auto; }
+#spotify-p2p-panel .request .title { margin-bottom: 5px; }
+#spotify-p2p-panel .request-name { min-width: 0; overflow-wrap: anywhere; }
+#spotify-p2p-panel .request-id { letter-spacing: 1px; color: #ccc; font-size: 13px; }
+#spotify-p2p-panel .request .row button { padding: 8px; }
+#spotify-p2p-panel .invite p.small { margin: 9px 0 0; }`;
 
     // src/protocol.js
     const PROTOCOL_VERSION = 3;
-    const MAX_SIGNAL_LENGTH = 250000;
     const MAX_DATA_MESSAGE_LENGTH = 32768;
     const MAX_TRACK_POSITION = 24 * 60 * 60 * 1000;
     const MAX_PROFILE_NAME_LENGTH = 80;
@@ -304,44 +275,10 @@
         return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
     }
 
-    class ProtocolError extends Error {
-        constructor(code, message) {
-            super(message);
-            this.name = 'ProtocolError';
-            this.code = code;
-        }
-    }
-
-    function assertProtocol(condition, code, message) {
-        if (!condition) throw new ProtocolError(code, message);
-    }
-
     function createSessionId(cryptoApi = globalThis.crypto) {
         const bytes = new Uint8Array(16);
         cryptoApi.getRandomValues(bytes);
         return bytesToBase64Url(bytes);
-    }
-
-    function createSignalEnvelope(description, sessionId) {
-        return {
-            protocol: PROTOCOL_VERSION,
-            sessionId,
-            description
-        };
-    }
-
-    function parseSignalEnvelope(value, expectedType, expectedSessionId = null) {
-        assertProtocol(isRecord(value), 'invalid-signal', 'Invalid signaling envelope');
-        assertProtocol(value.protocol === PROTOCOL_VERSION, 'version-mismatch', 'Incompatible SpotifyP2P protocol');
-        assertProtocol(validId(value.sessionId), 'invalid-session', 'Invalid session identifier');
-        assertProtocol(expectedSessionId === null || value.sessionId === expectedSessionId,
-            'stale-session', 'This response belongs to another session');
-        assertProtocol(isRecord(value.description)
-            && value.description.type === expectedType
-            && typeof value.description.sdp === 'string',
-        'invalid-description', `Expected a WebRTC ${expectedType} description`);
-
-        return { description: value.description, sessionId: value.sessionId };
     }
 
     function createPeerMessage(payload, sessionId) {
@@ -350,75 +287,6 @@
             protocol: PROTOCOL_VERSION,
             sessionId
         };
-    }
-
-    const SIGNAL_ERROR_MESSAGES = Object.freeze({
-        'version-mismatch': 'This code was made by an incompatible SpotifyP2P version.',
-        'stale-session': 'This response belongs to an older or different session.',
-        'invalid-session': 'This code has an invalid session identifier.',
-        'invalid-description': 'This code does not contain the expected connection description.',
-        'invalid-signal': 'This is not a valid SpotifyP2P connection code.'
-    });
-
-    function getSignalErrorMessage(error) {
-        return SIGNAL_ERROR_MESSAGES[error?.code] || 'The connection code is invalid or incomplete.';
-    }
-
-    async function encode(obj) {
-        const bytes = new TextEncoder().encode(JSON.stringify(obj));
-        if (!globalThis.CompressionStream) return `j.${bytesToBase64Url(bytes)}`;
-
-        try {
-            const compressed = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-            const output = new Uint8Array(await new Response(compressed).arrayBuffer());
-            return `z.${bytesToBase64Url(output)}`;
-        } catch (error) {
-            console.warn('SpotifyP2P: Compression unavailable; using plain signaling', error);
-            return `j.${bytesToBase64Url(bytes)}`;
-        }
-    }
-
-    async function readTextWithLimit(stream, limit) {
-        const reader = stream.getReader();
-        const decoder = new TextDecoder();
-        let size = 0;
-        let text = '';
-
-        try {
-            while (true) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                size += value.byteLength;
-                if (size > limit) throw new Error('Decompressed signaling code is too large');
-                text += decoder.decode(value, { stream: true });
-            }
-            return text + decoder.decode();
-        } catch (error) {
-            await reader.cancel(error).catch(() => {});
-            throw error;
-        } finally {
-            reader.releaseLock();
-        }
-    }
-
-    async function decode(str) {
-        if (typeof str !== 'string' || !str || str.length > MAX_SIGNAL_LENGTH) {
-            throw new Error('Signaling code is empty or too large');
-        }
-        // Accept offers from the pre-compression extension as well as new codes.
-        if (!str.startsWith('z.') && !str.startsWith('j.')) {
-            const binary = atob(str);
-            const legacyBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-            return JSON.parse(new TextDecoder().decode(legacyBytes));
-        }
-
-        const format = str.slice(0, 1);
-        const bytes = base64UrlToBytes(str.slice(2));
-        if (format === 'j') return JSON.parse(new TextDecoder().decode(bytes));
-        if (!globalThis.DecompressionStream) throw new Error('This Spotify version cannot read compressed signaling codes');
-
-        const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return JSON.parse(await readTextWithLimit(decompressed, MAX_SIGNAL_LENGTH));
     }
 
     function isFinitePosition(value) {
@@ -529,7 +397,7 @@
             }
         } else {
             switch (type) {
-                case 'approved': return { type };
+                case 'approved': case 'declined': case 'full': return { type };
                 case 'pong': return validCounter(seq) ? { type, seq } : null;
                 case 'sync': {
                     const state = validateSyncState(data.state);
@@ -1180,11 +1048,11 @@
         return room && [...room.links].some(ready);
     }
 
-    function newRoom(host, mode) {
+    function newRoom(host) {
         leave();
         const owner = {
-            host, mode, links: new Set(), timers: createTimerRegistry(), serial: 0,
-            name: prefs.name || (host ? 'Host' : 'Guest'), pending: null,
+            host, links: new Set(), timers: createTimerRegistry(), serial: 0,
+            name: prefs.name || (host ? 'Host' : 'Guest'), invite: null,
             revision: 0, queue: null, progress: null, queuedEdits: 0, queueTail: Promise.resolve(),
             queuedControls: 0, controlTail: Promise.resolve(), changingTrack: null
         };
@@ -1216,18 +1084,16 @@
         return owner;
     }
 
-    function newLink(mode, friend = null) {
-        if (room.pending || room.links.size >= MAX_GUESTS) return null;
+    function newLink(friend, id = createSessionId()) {
         const link = {
-            owner: room, serial: ++room.serial, mode, friend,
-            id: createSessionId(), timers: createTimerRegistry(),
+            owner: room, serial: ++room.serial, friend,
+            id, timers: createTimerRegistry(),
             opened: false, approved: false, verified: !friend, recovering: false,
             profile: null, rtt: null, drift: null, samples: [], probes: new Map(),
             seq: 0, lastRx: now(), lastProbe: 0,
             recent: new Map(), windowStart: now(), messageCount: 0
         };
         room.links.add(link);
-        room.pending = link;
         return link;
     }
 
@@ -1235,12 +1101,9 @@
         // Invalidate before close. PeerJS can emit synchronously during destroy.
         const owner = link.owner;
         if (!owner.links.delete(link)) return;
-        if (owner.pending === link) owner.pending = null;
         link.timers.clearAll();
         link.pending = null;
-        try { link.channel?.close(); } catch {}
-        try { link.peer?.destroy(); } catch {}
-        try { link.pc?.close(); } catch {}
+        try { link.connection?.close(); } finally { disposeUnusedPeer(owner, link.peer); }
     }
 
     function endRoom() {
@@ -1250,6 +1113,7 @@
         clearInterval(owner.heartbeat);
         clearInterval(owner.pausedPoll);
         owner.timers.clearAll();
+        stopInviting(owner);
         for (const link of owner.links) release(link);
     }
 
@@ -1261,14 +1125,12 @@
     function failLink(link, reason) {
         if (!live(link)) return;
         const owner = room;
-        const wasPending = owner.pending === link;
         release(link);
-        if (owner.host && (owner.links.size || link.opened || owner.hadGuests)) {
-            if (wasPending) clearInvite();
-            updateListeners();
+        if (owner.host) {
+            if (link.approved) updateListeners();
             renderRoom();
             $('host-note').textContent = reason;
-        } else if (!owner.host && link.opened) {
+        } else if (link.opened) {
             endRoom();
             resetPanel();
             view('session');
@@ -1276,15 +1138,10 @@
             $('session-reconnect').onclick = () => {
                 leave();
                 if (link.friend && prefs.friends.includes(link.friend)) startQuick(null, link.friend, false);
-                else if (link.mode === 'manual') view('join');
                 else $('pin').focus();
             };
             $('session-reconnect').textContent = link.friend ? 'Rejoin saved friend' : 'Reconnect';
             visible('session-reconnect', true);
-        } else if (!owner.host && link.mode === 'manual') {
-            leave();
-            view('join');
-            $('join-error-text').textContent = reason;
         } else {
             leave();
             $('quick-status').textContent = reason;
@@ -1373,13 +1230,11 @@
         if (!live(link) || link.opened) return;
         link.opened = true;
         link.timers.clearAll();
-        // Keep the data connection, but release the ID and signaling socket now.
-        link.peer?.disconnect();
-        if (room.host) clearInvite();
-        else {
+        if (room.host) {
+            if (room.invite?.friend && room.invite.peer === link.peer) closeInvites();
+        } else {
+            link.peer.disconnect();
             $('pin').value = '';
-            $('join-offer').value = '';
-            $('join-answer').textContent = '';
             view('session');
         }
         renderRoom();
@@ -1411,24 +1266,31 @@
         link.profile = profile;
         link.timers.clear('hello');
         if (room.host) {
-            $('spotify-p2p-panel').scrollTop = 0;
+            if ($('host-approval').hidden) $('spotify-p2p-panel').scrollTop = 0;
             toast(profile.name + ' wants to join.');
         }
         renderRoom();
     }
 
-    function approve() {
-        const link = room?.pending;
-        if (!room?.host || !link?.verified || !link.profile || link.recovering) return;
+    function reject(link) {
+        if (!live(link) || !room.host || link.approved) return;
+        send(link, { type: 'declined' });
+        failLink(link, 'Rejected ' + link.profile.name + '.');
+    }
+
+    function approve(link) {
+        if (!live(link) || !room.host || link.approved || !link.verified || !link.profile || link.recovering) return;
         if (!send(link, { type: 'profile', profile: { name: room.name } }) ||
             !send(link, { type: 'approved' })) return failLink(link, 'Could not approve guest.');
         link.approved = true;
-        room.pending = null;
-        room.hadGuests = true;
+        link.request = null;
         const state = playerState();
         if (state && !room.progress) sampleProgress(state.pos, state.playing, state.uri);
         link.lastRx = now();
         $('host-note').textContent = '';
+        if (room.links.size === MAX_GUESTS && [...room.links].every(other => other.approved)) {
+            closeInvites('Session full. Invitations closed.');
+        }
         updateListeners();
         refreshQueue(link);
         syncHost(link, true);
@@ -1439,7 +1301,6 @@
         if (link.approved || !link.profile || !link.verified) return;
         link.approved = true;
         link.lastRx = link.lastProbe = now();
-        room.pending = null;
         probe(link);
         renderRoom();
         toast('Joined ' + link.profile.name);
@@ -1459,6 +1320,8 @@
         if (!data) return;
         if (data.type === 'challenge' || data.type === 'proof') return void verifyFriend(link, data);
         if (data.type === 'profile') return receiveProfile(link, data.profile);
+        if (data.type === 'declined' && !link.approved) return failLink(link, 'The host declined your request.');
+        if (data.type === 'full' && !link.approved) return failLink(link, 'All guest spots are taken. Try again when a spot opens.');
         if (!link.verified) return;
         if (data.type === 'approved') return approvedByHost(link);
         if (!link.approved) return;
@@ -1498,26 +1361,6 @@
     }
 
     // src/transport.js
-    function waitForIceGatheringComplete(peerConnection, timeout = 10000) {
-        return new Promise((resolve) => {
-            if (peerConnection.iceGatheringState === 'complete') {
-                resolve(true);
-                return;
-            }
-
-            const finish = (complete) => {
-                clearTimeout(timer);
-                peerConnection.removeEventListener('icegatheringstatechange', check);
-                resolve(complete);
-            };
-            const check = () => {
-                if (peerConnection.iceGatheringState === 'complete') finish(true);
-            };
-            const timer = setTimeout(() => finish(false), timeout);
-            peerConnection.addEventListener('icegatheringstatechange', check);
-        });
-    }
-
     let PeerClass;
     const STUN_SERVERS = {
         iceServers: [
@@ -1529,11 +1372,7 @@
     const QUICK_PREFIX = 'spotify-p2p-v' + PROTOCOL_VERSION + '-';
     const INVITE_TTL = 5 * 60 * 1000;
     const CONNECT_TIMEOUT = 30000;
-    const CLOUD_ERROR = 'Could not reach PeerJS Cloud. Retry or use Advanced options.';
-
-    function hasIceCandidate(pc) {
-        return /(?:^|\n)a=candidate:/.test(pc?.localDescription?.sdp || '');
-    }
+    const CLOUD_ERROR = 'Could not reach PeerJS Cloud. Check your connection and retry.';
 
     function randomCode() {
         const value = new Uint32Array(1);
@@ -1546,49 +1385,50 @@
         return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     }
 
-    function tickInvite(link) {
-        if (!live(link) || link.claimed) return;
-        const left = link.expiresAt - Date.now();
-        if (left <= 0) return failLink(link, 'Code expired. Host again for a new invitation.');
+    // One host Peer owns the signaling socket for a whole invitation. Its
+    // DataConnections are independent and may outlive the socket by hours.
+    function disposeUnusedPeer(owner, peer) {
+        if (!peer || peer === owner.invite?.peer) return;
+        if (![...owner.links].some(link => link.peer === peer)) peer.destroy();
+    }
+
+    function stopInviting(owner) {
+        const invite = owner.invite;
+        if (!invite) return;
+        owner.invite = null;
+        invite.timers.clearAll();
+        // Ignore callbacks from this invite before disconnect() emits events.
+        invite.overflow?.close();
+        invite.peer?.disconnect();
+        for (const link of owner.links) {
+            if (link.peer === invite.peer && !link.opened) release(link);
+        }
+        disposeUnusedPeer(owner, invite.peer);
+    }
+
+    function closeInvites(message = '') {
+        if (!room?.invite) return;
+        stopInviting(room);
+        clearInvite();
+        $('host-note').textContent = message;
+        renderRoom();
+    }
+
+    function tickInvite(invite) {
+        if (room?.invite !== invite || !invite.expiresAt) return;
+        const left = invite.expiresAt - Date.now();
+        if (left <= 0) return closeInvites('Invitation expired. Open a new invite to add friends.');
         $('countdown').textContent = timeLeft(left);
-        link.timers.schedule('expiry', Math.min(1000, left), () => tickInvite(link));
-    }
-
-    function waitForChannel(link) {
-        link.timers.schedule('connecting', CONNECT_TIMEOUT, () =>
-            failLink(link, 'Direct connection timed out. Check your network and retry.'));
-    }
-
-    function cancelInvite() {
-        const pending = room?.pending;
-        if (pending) failLink(pending, pending.opened ? 'Guest declined.' : 'Invitation canceled.');
+        invite.timers.schedule('expiry', Math.min(1000, left), () => tickInvite(invite));
     }
 
     function attachPeer(link, conn) {
-        const metadata = conn?.metadata;
-        if (!live(link) || link.claimed || conn?.label !== 'spotify-p2p'
-            || conn.serialization !== 'raw' || metadata?.protocol !== PROTOCOL_VERSION
-            || !validId(metadata.sessionId)) {
-            conn?.close();
-            return;
-        }
-        if (room.host && (!link.expiresAt || Date.now() >= link.expiresAt)) {
-            conn.close();
-            return failLink(link, 'Code expired. Host again for a new invitation.');
-        }
-        link.id = metadata.sessionId;
-        link.claimed = true;
-        link.timers.clear('expiry');
-        waitForChannel(link);
-        if (room.host) {
-            visible('invite-box', false);
-            $('host-note').textContent = 'Connecting directly…';
-        }
+        link.connection = conn;
+        link.timers.schedule('connecting', CONNECT_TIMEOUT, () =>
+            failLink(link, 'Could not connect directly. Check the network and available spots.'));
         observeConnection(link, conn.peerConnection);
         conn.on('open', () => {
             if (!live(link)) return;
-            // PeerJS owns the native event handlers. Use its raw, ordered channel
-            // for writes and bufferedAmount, and PeerJS events for reads.
             link.channel = conn.dataChannel;
             channelOpened(link);
         });
@@ -1596,56 +1436,126 @@
         conn.on('close', () => disconnect(link));
         conn.on('error', () => {
             if (link.opened) recover(link);
-            else failLink(link, 'Direct connection failed. Try a fresh invite.');
+            else failLink(link, 'Direct connection failed. Try joining again.');
         });
     }
 
-    async function connectPeer(link, code, retries = 4) {
-        const { host } = link.owner;
-        link.timers.schedule('cloud', 15000, () => failLink(link, CLOUD_ERROR));
+    // Six pending requests can reserve every spot before the code closes.
+    // Allow one short-lived reply, without adding another guest or reading data.
+    function reportFull(invite, conn) {
+        if (invite.overflow) return conn.close();
+        invite.overflow = conn;
+        const finish = () => {
+            if (invite.overflow !== conn) return;
+            invite.overflow = null;
+            invite.timers.clear('overflow');
+            conn.close();
+        };
+        invite.timers.schedule('overflow', 5000, finish);
+        conn.on('error', finish);
+        conn.on('close', finish);
+        conn.on('open', () => {
+            conn.send(JSON.stringify(createPeerMessage({ type: 'full' }, conn.metadata.sessionId)));
+            conn.dataChannel?.close();
+        });
+    }
+
+    function acceptConnection(invite, conn) {
+        const meta = conn.metadata;
+        if (!invite.expiresAt || Date.now() >= invite.expiresAt) {
+            conn.close();
+            tickInvite(invite);
+            return;
+        }
+        // Reserve a slot before waiting for ICE so simultaneous joins cannot
+        // exceed capacity. A saved pairing is still a private single invitation.
+        if (conn.label !== 'spotify-p2p' || conn.serialization !== 'raw' ||
+            meta?.protocol !== PROTOCOL_VERSION || !validId(meta.sessionId) ||
+            [...room.links].some(link =>
+                link.id === meta.sessionId || link.connection?.peer === conn.peer ||
+                (invite.friend && link.peer === invite.peer))) {
+            conn.close();
+            return;
+        }
+        if (room.links.size >= MAX_GUESTS) return reportFull(invite, conn);
+        const link = newLink(invite.friend, meta.sessionId);
+        link.peer = invite.peer;
+        attachPeer(link, conn);
+        renderRoom();
+    }
+
+    async function openInvite(invite, retries = 4) {
+        const { friend } = invite;
+        const current = () => room?.invite === invite;
+        invite.timers.schedule('cloud', 15000, () => closeInvites(CLOUD_ERROR));
         try {
-            const address = link.friend ? QUICK_PREFIX + await friendAddress(link.friend.key) : QUICK_PREFIX + code;
-            if (!live(link)) return;
+            const code = friend ? await friendAddress(friend.key) : randomCode();
+            if (!current()) return;
             const Peer = loadPeerJS();
-            const peer = new Peer(host ? address : 'guest-' + createSessionId().replace(/[-_]/g, '0'),
-                { secure: true, config: STUN_SERVERS });
-            link.peer = peer;
-            const current = () => live(link) && link.peer === peer && !link.opened;
+            const peer = new Peer(QUICK_PREFIX + code, { secure: true, config: STUN_SERVERS });
+            invite.peer = peer;
+            const active = () => current() && invite.peer === peer;
             peer.on('call', call => call.close());
             peer.on('connection', conn => {
-                if (host && current()) attachPeer(link, conn);
+                if (active()) acceptConnection(invite, conn);
                 else conn.close();
             });
             peer.on('open', () => {
-                if (!current()) return;
-                link.timers.clear('cloud');
-                if (host) {
-                    link.expiresAt = Date.now() + INVITE_TTL;
-                    $('host-note').textContent = '';
-                    $('invite').textContent = link.friend ? link.friend.name : code;
-                    $('copy-pin').disabled = false;
-                    tickInvite(link);
-                } else {
-                    const conn = peer.connect(address, {
-                        label: 'spotify-p2p', serialization: 'raw', reliable: true,
-                        metadata: { protocol: PROTOCOL_VERSION, sessionId: link.id }
-                    });
-                    if (conn) attachPeer(link, conn);
-                    else failLink(link, CLOUD_ERROR);
+                if (!active() || invite.expiresAt) return;
+                invite.timers.clear('cloud');
+                invite.expiresAt = Date.now() + INVITE_TTL;
+                $('invite').textContent = friend ? friend.name : code;
+                $('copy-pin').disabled = !!friend;
+                tickInvite(invite);
+            });
+            peer.on('disconnected', () => {
+                if (active()) closeInvites('Invitations closed. Lost contact with PeerJS Cloud.');
+            });
+            peer.on('error', error => {
+                if (!active()) return;
+                if (error.type === 'unavailable-id' && !friend && retries > 0 && !invite.expiresAt) {
+                    invite.peer = null;
+                    peer.destroy();
+                    void openInvite(invite, retries - 1);
+                } else if (friend && error.type === 'unavailable-id') {
+                    closeInvites('This invitation is already open. Try Join instead.');
+                } else if (!invite.expiresAt || !['peer-unavailable', 'webrtc'].includes(error.type)) {
+                    closeInvites(CLOUD_ERROR);
                 }
             });
-            peer.on('disconnected', () => { if (current()) failLink(link, CLOUD_ERROR); });
+        } catch {
+            if (current()) closeInvites(CLOUD_ERROR);
+        }
+    }
+
+    async function joinPeer(link, code) {
+        link.timers.schedule('cloud', 15000, () => failLink(link, CLOUD_ERROR));
+        try {
+            const address = QUICK_PREFIX + (link.friend ? await friendAddress(link.friend.key) : code);
+            if (!live(link)) return;
+            const Peer = loadPeerJS();
+            const peer = new Peer('guest-' + createSessionId().replace(/[-_]/g, '0'),
+                { secure: true, config: STUN_SERVERS });
+            link.peer = peer;
+            const connecting = () => live(link) && !link.opened;
+            peer.on('call', call => call.close());
+            peer.on('connection', conn => conn.close());
+            peer.on('open', () => {
+                if (!connecting() || link.connection) return;
+                link.timers.clear('cloud');
+                const conn = peer.connect(address, {
+                    label: 'spotify-p2p', serialization: 'raw', reliable: true,
+                    metadata: { protocol: PROTOCOL_VERSION, sessionId: link.id }
+                });
+                if (conn) attachPeer(link, conn);
+                else failLink(link, CLOUD_ERROR);
+            });
+            peer.on('disconnected', () => { if (connecting()) failLink(link, CLOUD_ERROR); });
             peer.on('error', error => {
-                if (!current()) return;
-                if (host && error.type === 'unavailable-id' && !link.friend && retries > 0) {
-                    link.peer = null;
-                    peer.destroy();
-                    void connectPeer(link, randomCode(), retries - 1);
-                } else if (link.friend && error.type === 'unavailable-id') {
-                    failLink(link, 'This invitation is already open. Try Join instead.');
-                } else if (error.type === 'peer-unavailable') {
+                if (!connecting()) return;
+                if (error.type === 'peer-unavailable') {
                     failLink(link, link.friend ? 'Ask your friend to host from their saved list first.'
-                        : 'Code not found or expired. Check the code and extension version.');
+                        : 'Code not found, full or expired. Ask the host to check invitations.');
                 } else failLink(link, CLOUD_ERROR);
             });
         } catch {
@@ -1654,16 +1564,14 @@
     }
 
     function startQuick(code = null, friend = null, host = code === null) {
-        if (room && (!host || !room.host || room.pending)) return;
+        if (room && (!host || !room.host || room.invite || room.links.size >= MAX_GUESTS)) return;
         if (friend && (!prefs.friends.includes(friend) || !root.crypto?.subtle)) return;
         if (!host && !friend && !/^[0-9]{6}$/.test(code)) return;
-        if (!room) newRoom(host, 'quick');
-        const link = newLink('quick', friend);
-        if (!link) return;
+        if (!room) newRoom(host);
         if (host) {
             $('spotify-p2p-panel').scrollTop = 0;
             clearInvite();
-            $('invite-hint').textContent = friend ? 'Waiting for saved friend' : 'Share privately with one friend';
+            room.invite = { friend, timers: createTimerRegistry() };
             $('invite').classList.toggle('saved-name', !!friend);
             $('invite').textContent = '…';
             $('countdown').textContent = '–:––';
@@ -1671,117 +1579,12 @@
             $('copy-pin').disabled = true;
             visible('invite-box', true);
             renderRoom();
+            void openInvite(room.invite);
         } else {
             $('pin').value = code || '';
             setJoining(true);
             $('quick-status').textContent = 'Connecting to ' + (friend?.name || 'host') + '…';
-        }
-        void connectPeer(link, code ?? randomCode());
-    }
-
-    // Manual pairing uses exactly the same link, approval and playback paths,
-    // but has no PeerJS dependency or signaling socket.
-    function manualConnection(link) {
-        const pc = new RTCPeerConnection(STUN_SERVERS);
-        link.pc = pc;
-        observeConnection(link, pc);
-        pc.onicecandidateerror = event => {
-            if (live(link) && event.errorCode === 701) console.warn('SpotifyP2P: STUN server unreachable', event.url);
-        };
-        const attach = channel => {
-            if (!live(link) || link.channel || channel.label !== 'spotify-p2p') return channel.close();
-            link.channel = channel;
-            channel.onopen = () => channelOpened(link);
-            channel.onmessage = event => receive(link, event.data);
-            channel.onclose = () => disconnect(link);
-            channel.onerror = () => recover(link);
-        };
-        if (room.host) attach(pc.createDataChannel('spotify-p2p', { ordered: true }));
-        else pc.ondatachannel = event => attach(event.channel);
-        return pc;
-    }
-
-    async function manualDescription(link, description) {
-        if (!live(link)) return;
-        const pc = link.pc;
-        await pc.setLocalDescription(description);
-        if (!live(link)) return;
-        const complete = await waitForIceGatheringComplete(pc);
-        if (!live(link)) return;
-        if (!complete && !hasIceCandidate(pc)) toast('No direct network route was found.', 'warning');
-        return encode(createSignalEnvelope(pc.localDescription, link.id));
-    }
-
-    async function startManualHost() {
-        if (room && (!room.host || room.pending)) return;
-        if (!room) newRoom(true, 'manual');
-        const link = newLink('manual');
-        if (!link) return;
-        $('spotify-p2p-panel').scrollTop = 0;
-        clearInvite();
-        visible('manual-host', true);
-        $('host-offer').textContent = 'Generating…';
-        $('host-copy').disabled = true;
-        $('host-accept').disabled = true;
-        renderRoom();
-        try {
-            const pc = manualConnection(link);
-            const code = await manualDescription(link, await pc.createOffer());
-            if (!live(link)) return;
-            $('host-offer').textContent = code;
-            $('host-copy').disabled = false;
-            $('host-accept').disabled = false;
-        } catch {
-            failLink(link, 'Could not generate a manual invitation.');
-        }
-    }
-
-    async function acceptAnswer() {
-        const link = room?.pending;
-        if (!link?.pc || link.opened || !room.host) return;
-        $('host-accept').disabled = true;
-        try {
-            const text = $('host-answer').value.trim();
-            const { description } = parseSignalEnvelope(await decode(text), 'answer', link.id);
-            if (!live(link)) return;
-            await link.pc.setRemoteDescription(description);
-            if (!live(link) || link.opened) return;
-            $('host-answer').value = '';
-            $('host-note').textContent = 'Connecting directly…';
-            waitForChannel(link);
-        } catch (err) {
-            if (!live(link)) return;
-            $('host-accept').disabled = false;
-            $('host-note').textContent = getSignalErrorMessage(err);
-        }
-    }
-
-    async function generateAnswer() {
-        if (room?.host) return;
-        const text = $('join-offer').value.trim();
-        newRoom(false, 'manual');
-        view('join');
-        $('join-offer').value = text;
-        $('join-connect').disabled = true;
-        const link = newLink('manual');
-        try {
-            const parsed = parseSignalEnvelope(await decode(text), 'offer');
-            if (!live(link)) return;
-            link.id = parsed.sessionId;
-            const pc = manualConnection(link);
-            await pc.setRemoteDescription(parsed.description);
-            if (!live(link)) return;
-            const code = await manualDescription(link, await pc.createAnswer());
-            if (!live(link)) return;
-            $('join-answer').textContent = code;
-            visible('join-response', true);
-            $('join-connect').disabled = false;
-            link.timers.schedule('manual-notice', CONNECT_TIMEOUT, () => {
-                $('join-error-text').textContent = 'Still waiting for the host to accept this response.';
-            });
-        } catch (error) {
-            if (!live(link)) return;
-            failLink(link, getSignalErrorMessage(error));
+            void joinPeer(newLink(friend), code);
         }
     }
 
@@ -1821,7 +1624,7 @@
     }
 
     function view(name) {
-        for (const id of ['home', 'host', 'join', 'session']) visible(id, id === name);
+        for (const id of ['home', 'host', 'session']) visible(id, id === name);
         visible('host-leave', name === 'host');
         visible('session-leave', name === 'session');
         $('spotify-p2p-panel').scrollTop = 0;
@@ -1830,16 +1633,13 @@
     function setJoining(busy) {
         for (const id of ['quick-host', 'pin', 'quick-join', 'name']) $(id).disabled = busy;
         visible('cancel', busy);
-        visible('advanced', !busy);
         visible('friends', !busy && !!prefs.friends.length);
     }
 
     function clearInvite() {
         visible('invite-box', false);
-        visible('manual-host', false);
-        visible('cancel-invite', false);
-        $('host-answer').value = '';
-        for (const id of ['host-note', 'host-offer', 'invite', 'countdown']) $(id).textContent = '';
+        visible('close-invites', false);
+        for (const id of ['host-note', 'invite', 'countdown']) $(id).textContent = '';
         $('more-invites').open = false;
     }
 
@@ -1847,14 +1647,13 @@
         view('home');
         clearInvite();
         setJoining(false);
-        for (const id of ['pin', 'join-offer', 'queue-input']) $(id).value = '';
-        for (const id of ['join-answer', 'quick-status', 'join-error-text', 'connection-label2', 'listeners',
+        for (const id of ['pin', 'queue-input']) $(id).value = '';
+        for (const id of ['requests', 'quick-status', 'connection-label2', 'listeners',
             'peer-info', 'host-guests', 'queue-list', 'now-playing', 'host-now-playing']) $(id).replaceChildren();
-        for (const id of ['host-approval', 'join-response', 'session-reconnect', 'controls',
+        for (const id of ['host-approval', 'session-reconnect', 'controls',
             'now-playing', 'host-now-playing']) visible(id, false);
         $('sync-btn').disabled = true;
         $('session-reconnect').onclick = null;
-        $('join-connect').disabled = false;
         $('name').value = prefs.name;
         $('version').textContent = 'Protocol ' + PROTOCOL_VERSION;
         renderFriends();
@@ -1956,39 +1755,73 @@
         $('listeners').textContent = names.length > 1 ? 'Guests · ' + names.join(', ') : '';
     }
 
+    function requestLabel(link) {
+        return link.id.slice(0, 5);
+    }
+
+    function requestCard(link) {
+        const card = element('div', 'peer request');
+        const title = element('div', 'row title');
+        title.append(element('strong', 'request-name', link.profile.name),
+            element('code', 'request-id', requestLabel(link)));
+        card.append(title);
+        if (link.friend) card.append(element('p', 'small verified', 'Saved pairing verified · ' + link.friend.name));
+        const recovery = element('p', 'small', 'Reconnecting…');
+        const actions = element('div', 'row');
+        const allow = button('Approve', () => approve(link), 'primary approve', 'Approve ' + link.profile.name);
+        actions.append(button('Reject', () => reject(link), 'reject', 'Reject ' + link.profile.name), allow);
+        card.append(recovery, actions);
+        return { card, recovery, allow };
+    }
+
+    function renderRequests(requests) {
+        const list = $('requests');
+        visible('host-approval', requests.length > 0);
+        $('request-count').textContent = requests.length;
+        // Append in the order profiles arrive. A slower handshake must not
+        // move another person's approval button or steal keyboard focus.
+        for (const card of [...list.children]) {
+            if (!requests.some(link => link.request?.card === card)) card.remove();
+        }
+        for (const link of requests) {
+            if (!link.request) {
+                link.request = requestCard(link);
+                list.append(link.request.card);
+            }
+            link.request.recovery.hidden = !link.recovering;
+            link.request.allow.disabled = link.recovering;
+        }
+    }
+
     function renderRoom() {
         if (!room) return;
-        const { host, pending } = room;
-        const approved = [...room.links].filter(link => link.approved);
+        const { host, invite } = room;
+        const links = [...room.links];
+        const approved = links.filter(link => link.approved);
         const listening = hasListeners();
         if (host) {
-            $('connection-label').textContent = approved.length ? approved.length + ' / ' + MAX_GUESTS + ' guests' :
-                pending?.profile ? 'Approval needed' : pending ? 'Waiting for guest' : 'Ready to invite';
-            const review = pending?.profile && pending.verified;
-            visible('host-approval', !!review);
-            visible('cancel-invite', pending && !review && (!!approved.length || room.hadGuests));
-            if (review) {
-                $('request-name').textContent = pending.profile.name;
-                $('request-info').textContent = pending.friend
-                    ? 'Saved pairing verified · ' + pending.friend.name
-                    : 'Names are unverified. Check with your friend first.';
-                $('host-approve').disabled = pending.recovering;
-            }
+            const requests = links.filter(link => !link.approved && link.profile && link.verified);
+            const connecting = links.length - approved.length - requests.length;
+            $('connection-label').textContent = approved.length + ' / ' + MAX_GUESTS + ' guests'
+                + (connecting ? ' · ' + connecting + ' connecting' : '');
+            renderRequests(requests);
+            $('invite-hint').textContent = invite?.friend ? 'Waiting for saved friend' :
+                links.length === MAX_GUESTS ? 'All spots reserved' : 'Share this code with your group';
+            visible('close-invites', !!invite);
+            $('close-invites').textContent = invite?.friend ? 'Cancel invitation' : 'Close invitations';
             $('host-guests').replaceChildren(...approved.map(peerCard));
-            const canInvite = !pending && room.links.size < MAX_GUESTS;
+            const canInvite = !invite && links.length < MAX_GUESTS;
             visible('host-reconnect', canInvite);
-            visible('more-invites', canInvite);
-            $('host-reconnect').textContent = room.mode === 'manual' ? 'Invite manually' : 'Invite a friend';
-            $('alternate').textContent = room.mode === 'manual' ? 'Use a six-digit code' : 'Use manual codes';
             $('host-sync').disabled = !listening;
             visible('host-sync', approved.length > 0);
-            visible('host-session', canInvite || !!approved.length);
+            visible('host-session', canInvite || approved.length > 0);
             renderFriends();
+            visible('more-invites', canInvite && $('saved-invites').childElementCount > 0);
         } else {
             const link = hostLink();
             $('connection-label2').textContent = link?.recovering ? 'Reconnecting…' :
                 listening ? 'Connected directly to host' :
-                link?.verified ? 'Waiting for host approval' : 'Verifying saved pairing…';
+                link?.verified ? 'Waiting for host approval · Request ' + requestLabel(link) : 'Verifying saved pairing…';
             $('sync-btn').disabled = !listening;
             $('peer-info').replaceChildren(...approved.map(peerCard));
         }
@@ -2060,17 +1893,12 @@
         }
     }
 
-    function chooseInvite(manual) {
-        if (manual) void startManualHost();
-        else startQuick();
-    }
-
     function togglePanel() {
         const panel = $('spotify-p2p-panel');
         const opened = panel.classList.toggle('open');
         panel.inert = !opened;
         topbarButton?.element?.setAttribute('aria-expanded', String(opened));
-        if (opened && room?.pending?.expiresAt && !room.pending.opened) tickInvite(room.pending);
+        if (opened && room?.invite) tickInvite(room.invite);
         if (opened && room) refreshVolume();
     }
 
@@ -2097,20 +1925,11 @@
             event.preventDefault();
             if (!room) startQuick($('pin').value);
         };
-        for (const id of ['cancel', 'host-leave', 'session-leave', 'join-back']) $(id).onclick = leave;
-        $('cancel-invite').onclick = cancelInvite;
+        for (const id of ['cancel', 'host-leave', 'session-leave']) $(id).onclick = leave;
+        $('close-invites').onclick = () => closeInvites('Invitations closed. Connected guests stay in the session.');
         $('copy-pin').onclick = () => copyCode('invite');
-        $('host-btn').onclick = startManualHost;
-        $('join-btn').onclick = () => view('join');
-        $('host-copy').onclick = () => copyCode('host-offer');
-        $('host-accept').onclick = acceptAnswer;
-        $('host-reconnect').onclick = () => chooseInvite(room.mode === 'manual');
-        $('alternate').onclick = () => chooseInvite(room.mode !== 'manual');
+        $('host-reconnect').onclick = () => startQuick();
         $('host-sync').onclick = $('sync-btn').onclick = manualSync;
-        $('host-approve').onclick = approve;
-        $('host-reject').onclick = cancelInvite;
-        $('join-connect').onclick = generateAnswer;
-        $('join-copy').onclick = () => copyCode('join-answer');
         $('volume').oninput = event => {
             $('volume-value').textContent = event.target.value + '%';
             Spicetify.Player.setVolume(Number(event.target.value) / 100);
@@ -2176,10 +1995,10 @@
 
     if (isCommonJS) {
         module.exports = {
-            PROTOCOL_VERSION, ProtocolError, createPeerMessage, createSessionTracker,
-            createTimerRegistry, createSessionId, createSignalEnvelope, decode, encode,
-            getSignalErrorMessage, hasIceCandidate, isFinitePosition, isPlayableSpotifyUri,
-            normalizeProfile, parseSignalEnvelope, validateControlMessage, validatePeerMessage,
+            PROTOCOL_VERSION, createPeerMessage, createSessionTracker,
+            createTimerRegistry, createSessionId,
+            isFinitePosition, isPlayableSpotifyUri,
+            normalizeProfile, validateControlMessage, validatePeerMessage,
             validateSyncState, validateQueueEdit, validateQueueSnapshot, parseQueueInput,
             targetPosition, shouldCorrect, timeLeft, median, DRIFT_THRESHOLD, MAX_QUEUE, MAX_GUESTS
         };

@@ -8,7 +8,7 @@ Listen together on Spotify desktop with up to six friends. SpotifyP2P is a [Spic
 
 ## What it does
 
-- Invite one friend at a time with a six-digit code, a saved pairing, or a manual exchange.
+- Share one six-digit code with up to six friends at once, or invite a saved friend directly.
 - Approve and remove guests individually. Existing listeners stay connected when another person joins or leaves.
 - Share play, pause, track changes and seeks from Spotify’s player. Everyone keeps their own volume.
 - Add and rearrange songs in the host’s Spotify queue. Playlist recommendations and local files stay private.
@@ -66,13 +66,16 @@ The download comes from the `main` branch, so it installs the latest version pub
 
 ## Start a session
 
-**Everyone needs the same release.** This version uses protocol 3. Update both the host and guests before joining a session created by this version.
+The host needs this update to create a group code. Friends on the previous Protocol 3 release can still join. Update everyone to see request IDs on both sides.
 
 1. Open **SpotifyP2P** in the top bar. You can enter a display name or use the default. The name is saved locally and shown to the group.
-2. Select **Host Session**. Share the six digits privately with one friend. The countdown starts at five minutes.
-3. Your friend enters the code and selects **Join Session**. Once the data channel opens, the invite closes and both clients disconnect from PeerJS Cloud.
-4. Confirm the request with your friend and select **Approve Guest**. Anyone who obtains or guesses the code could try to join. Display names alone do not establish identity.
-5. Use **Invite a friend** for each additional guest. Each new code gets a separate connection and approval. **Remove** disconnects one guest. **End Session** disconnects everyone. Closing the panel just hides it.
+2. Select **Host Session** and **Copy Code**. Paste the six digits once in your private Discord channel or group chat.
+3. Each friend enters the same code and selects **Join Session**. They can all request to join at the same time.
+4. Under **Join requests**, choose **Approve** or **Reject** for each person. Anyone with the code can request access. If two names match or you are unsure who joined, ask your friend to read you the request ID shown on their waiting screen.
+
+The code stays open for five minutes or until you approve six guests. Select **Close invitations** to stop new requests early. Guests already listening stay connected, and you can still decide any requests already on screen. Closing the panel only hides it.
+
+Use **New group code** to invite latecomers after a code closes, provided there is space. **Remove** disconnects one guest. **End Session** disconnects everyone and closes invitations.
 
 ### Queue and playback
 
@@ -84,7 +87,7 @@ If two people reorder at once, a move based on the old order is rejected. Retry 
 
 ### Remember a friend
 
-During an approved session, select **Remember**. The other person selects **Save friend** to accept, or **Decline**. Next time, one of you selects **Host** beside the saved name and the other selects **Join**. In an existing session, hosts can use **Other ways to invite**. You can reverse roles between sessions. The host still approves each connection.
+During an approved session, select **Remember**. The other person selects **Save friend** to accept, or **Decline**. Next time, one of you selects **Host** beside the saved name and the other selects **Join**. To invite a saved friend during a session, close the group code first and select **Invite a saved friend**. This invitation is for one person and still requires host approval.
 
 Saved pairings are local to the Spotify desktop installation. Rename or forget them on the home screen. Forgetting removes the pairing from this device. Your friend can delete their copy separately. Pair again with a fresh code if either side loses its pairing. A saved entry is not an online status indicator. Neither client contacts PeerJS in the background to look for friends.
 
@@ -93,22 +96,20 @@ Saved pairings are local to the Spotify desktop installation. Rename or forget t
 - Play, pause and track events send state immediately. Progress changes detect seeks, including while paused. A one-second heartbeat keeps guests aligned.
 - The indicator shows a rolling round-trip estimate and the guest’s estimated position relative to the host before correction. These are player positions, not measured speaker latency.
 - Guests account for half the measured round-trip time and elapsed track-loading time while playing. Drift above 150 ms in the same direction on two successive samples triggers a seek. Larger jumps of at least 500 ms, intentional changes and paused playback can correct on the first sample.
-- A temporary interruption gets 15 seconds to recover on the existing channel. On recovery the host resends playback and queue state. A closed or failed channel requires a fresh invite or an explicit saved-friend join. Other guests can keep listening.
+- A temporary interruption gets 15 seconds to recover on the existing channel. On recovery the host resends playback and queue state. If the channel closes, rejoin with the current code while it is open, a new code or a saved invitation. Other guests can keep listening.
 - Use **Sync Now** to request fresh state or retry a track after a playback error. Different account permissions, unavailable tracks and device buffering can prevent exact synchronization.
 
 ### Privacy
 
-Six-digit and saved invitations use [PeerJS Cloud](https://peerjs.com/server/cloud) during setup. It can observe IP addresses, peer IDs and WebRTC signaling metadata. The code is part of a temporary peer ID. Saved pairings use a stable opaque ID that can link repeated connection attempts. Each client calls [peer.disconnect()](https://peerjs.com/client/api/peer) as soon as its data channel opens, before approval. Disconnecting does not guarantee deletion of service logs.
+Invitations use [PeerJS Cloud](https://peerjs.com/server/cloud) for connection setup. It can observe IP addresses, peer IDs and WebRTC signaling metadata. The code is part of a temporary peer ID. Saved pairings use a stable opaque ID that can link repeated connection attempts. Disconnecting does not guarantee deletion of service logs.
+
+Each guest disconnects from PeerJS Cloud as soon as their direct channel opens, before approval. The host keeps one signaling connection while the group code is open. It closes on expiry, when the host closes invitations or ends the session, or when six guests are approved. With a saved invitation, the host also disconnects as soon as the direct channel opens.
 
 Names, queue edits, playback commands, quality reports and new pairing keys travel over direct data channels. The extension does not send Spotify credentials or audio to PeerJS. Guests send their chosen name to the host to request approval. Approved participants receive the guest names, the host’s currently playing item and the shared queue.
 
 Saved friends use a random pairing key and Web Crypto challenge responses on repeat joins. A successful check establishes possession of the saved key. Keep your device trusted. Names and pairing keys are in local storage, accessible to other code with access to that Spotify profile. Saving requires Web Crypto and writable local storage.
 
-### Manual pairing
-
-To avoid PeerJS Cloud, both people open **Advanced options**. Select **Host Manually** and send the long offer privately. Your friend selects **Join Manually**, pastes the offer and sends the generated response back. Select **Accept Answer** and review the join request. In a running session, use **Other ways to invite** to switch methods.
-
-All modes use Google STUN for network discovery. Direct WebRTC connections can reveal network addresses to the peer before approval. There is no TURN relay. Some networks may block connections. Both people need access to the same Spotify content.
+The extension uses Google STUN for network discovery. Direct WebRTC connections can reveal network addresses to the peer before approval. There is no TURN relay. Some networks may block connections. Everyone needs access to the same Spotify content.
 
 ## Development
 

@@ -33,7 +33,7 @@ function toast(text, style = '') {
 }
 
 function view(name) {
-    for (const id of ['home', 'host', 'join', 'session']) visible(id, id === name);
+    for (const id of ['home', 'host', 'session']) visible(id, id === name);
     visible('host-leave', name === 'host');
     visible('session-leave', name === 'session');
     $('spotify-p2p-panel').scrollTop = 0;
@@ -42,16 +42,13 @@ function view(name) {
 function setJoining(busy) {
     for (const id of ['quick-host', 'pin', 'quick-join', 'name']) $(id).disabled = busy;
     visible('cancel', busy);
-    visible('advanced', !busy);
     visible('friends', !busy && !!prefs.friends.length);
 }
 
 function clearInvite() {
     visible('invite-box', false);
-    visible('manual-host', false);
-    visible('cancel-invite', false);
-    $('host-answer').value = '';
-    for (const id of ['host-note', 'host-offer', 'invite', 'countdown']) $(id).textContent = '';
+    visible('close-invites', false);
+    for (const id of ['host-note', 'invite', 'countdown']) $(id).textContent = '';
     $('more-invites').open = false;
 }
 
@@ -59,14 +56,13 @@ function resetPanel() {
     view('home');
     clearInvite();
     setJoining(false);
-    for (const id of ['pin', 'join-offer', 'queue-input']) $(id).value = '';
-    for (const id of ['join-answer', 'quick-status', 'join-error-text', 'connection-label2', 'listeners',
+    for (const id of ['pin', 'queue-input']) $(id).value = '';
+    for (const id of ['requests', 'quick-status', 'connection-label2', 'listeners',
         'peer-info', 'host-guests', 'queue-list', 'now-playing', 'host-now-playing']) $(id).replaceChildren();
-    for (const id of ['host-approval', 'join-response', 'session-reconnect', 'controls',
+    for (const id of ['host-approval', 'session-reconnect', 'controls',
         'now-playing', 'host-now-playing']) visible(id, false);
     $('sync-btn').disabled = true;
     $('session-reconnect').onclick = null;
-    $('join-connect').disabled = false;
     $('name').value = prefs.name;
     $('version').textContent = 'Protocol ' + PROTOCOL_VERSION;
     renderFriends();
@@ -168,39 +164,73 @@ function renderListeners() {
     $('listeners').textContent = names.length > 1 ? 'Guests · ' + names.join(', ') : '';
 }
 
+function requestLabel(link) {
+    return link.id.slice(0, 5);
+}
+
+function requestCard(link) {
+    const card = element('div', 'peer request');
+    const title = element('div', 'row title');
+    title.append(element('strong', 'request-name', link.profile.name),
+        element('code', 'request-id', requestLabel(link)));
+    card.append(title);
+    if (link.friend) card.append(element('p', 'small verified', 'Saved pairing verified · ' + link.friend.name));
+    const recovery = element('p', 'small', 'Reconnecting…');
+    const actions = element('div', 'row');
+    const allow = button('Approve', () => approve(link), 'primary approve', 'Approve ' + link.profile.name);
+    actions.append(button('Reject', () => reject(link), 'reject', 'Reject ' + link.profile.name), allow);
+    card.append(recovery, actions);
+    return { card, recovery, allow };
+}
+
+function renderRequests(requests) {
+    const list = $('requests');
+    visible('host-approval', requests.length > 0);
+    $('request-count').textContent = requests.length;
+    // Append in the order profiles arrive. A slower handshake must not
+    // move another person's approval button or steal keyboard focus.
+    for (const card of [...list.children]) {
+        if (!requests.some(link => link.request?.card === card)) card.remove();
+    }
+    for (const link of requests) {
+        if (!link.request) {
+            link.request = requestCard(link);
+            list.append(link.request.card);
+        }
+        link.request.recovery.hidden = !link.recovering;
+        link.request.allow.disabled = link.recovering;
+    }
+}
+
 function renderRoom() {
     if (!room) return;
-    const { host, pending } = room;
-    const approved = [...room.links].filter(link => link.approved);
+    const { host, invite } = room;
+    const links = [...room.links];
+    const approved = links.filter(link => link.approved);
     const listening = hasListeners();
     if (host) {
-        $('connection-label').textContent = approved.length ? approved.length + ' / ' + MAX_GUESTS + ' guests' :
-            pending?.profile ? 'Approval needed' : pending ? 'Waiting for guest' : 'Ready to invite';
-        const review = pending?.profile && pending.verified;
-        visible('host-approval', !!review);
-        visible('cancel-invite', pending && !review && (!!approved.length || room.hadGuests));
-        if (review) {
-            $('request-name').textContent = pending.profile.name;
-            $('request-info').textContent = pending.friend
-                ? 'Saved pairing verified · ' + pending.friend.name
-                : 'Names are unverified. Check with your friend first.';
-            $('host-approve').disabled = pending.recovering;
-        }
+        const requests = links.filter(link => !link.approved && link.profile && link.verified);
+        const connecting = links.length - approved.length - requests.length;
+        $('connection-label').textContent = approved.length + ' / ' + MAX_GUESTS + ' guests'
+            + (connecting ? ' · ' + connecting + ' connecting' : '');
+        renderRequests(requests);
+        $('invite-hint').textContent = invite?.friend ? 'Waiting for saved friend' :
+            links.length === MAX_GUESTS ? 'All spots reserved' : 'Share this code with your group';
+        visible('close-invites', !!invite);
+        $('close-invites').textContent = invite?.friend ? 'Cancel invitation' : 'Close invitations';
         $('host-guests').replaceChildren(...approved.map(peerCard));
-        const canInvite = !pending && room.links.size < MAX_GUESTS;
+        const canInvite = !invite && links.length < MAX_GUESTS;
         visible('host-reconnect', canInvite);
-        visible('more-invites', canInvite);
-        $('host-reconnect').textContent = room.mode === 'manual' ? 'Invite manually' : 'Invite a friend';
-        $('alternate').textContent = room.mode === 'manual' ? 'Use a six-digit code' : 'Use manual codes';
         $('host-sync').disabled = !listening;
         visible('host-sync', approved.length > 0);
-        visible('host-session', canInvite || !!approved.length);
+        visible('host-session', canInvite || approved.length > 0);
         renderFriends();
+        visible('more-invites', canInvite && $('saved-invites').childElementCount > 0);
     } else {
         const link = hostLink();
         $('connection-label2').textContent = link?.recovering ? 'Reconnecting…' :
             listening ? 'Connected directly to host' :
-            link?.verified ? 'Waiting for host approval' : 'Verifying saved pairing…';
+            link?.verified ? 'Waiting for host approval · Request ' + requestLabel(link) : 'Verifying saved pairing…';
         $('sync-btn').disabled = !listening;
         $('peer-info').replaceChildren(...approved.map(peerCard));
     }
@@ -272,17 +302,12 @@ async function copyCode(id) {
     }
 }
 
-function chooseInvite(manual) {
-    if (manual) void startManualHost();
-    else startQuick();
-}
-
 function togglePanel() {
     const panel = $('spotify-p2p-panel');
     const opened = panel.classList.toggle('open');
     panel.inert = !opened;
     topbarButton?.element?.setAttribute('aria-expanded', String(opened));
-    if (opened && room?.pending?.expiresAt && !room.pending.opened) tickInvite(room.pending);
+    if (opened && room?.invite) tickInvite(room.invite);
     if (opened && room) refreshVolume();
 }
 
@@ -309,20 +334,11 @@ function createUI() {
         event.preventDefault();
         if (!room) startQuick($('pin').value);
     };
-    for (const id of ['cancel', 'host-leave', 'session-leave', 'join-back']) $(id).onclick = leave;
-    $('cancel-invite').onclick = cancelInvite;
+    for (const id of ['cancel', 'host-leave', 'session-leave']) $(id).onclick = leave;
+    $('close-invites').onclick = () => closeInvites('Invitations closed. Connected guests stay in the session.');
     $('copy-pin').onclick = () => copyCode('invite');
-    $('host-btn').onclick = startManualHost;
-    $('join-btn').onclick = () => view('join');
-    $('host-copy').onclick = () => copyCode('host-offer');
-    $('host-accept').onclick = acceptAnswer;
-    $('host-reconnect').onclick = () => chooseInvite(room.mode === 'manual');
-    $('alternate').onclick = () => chooseInvite(room.mode !== 'manual');
+    $('host-reconnect').onclick = () => startQuick();
     $('host-sync').onclick = $('sync-btn').onclick = manualSync;
-    $('host-approve').onclick = approve;
-    $('host-reject').onclick = cancelInvite;
-    $('join-connect').onclick = generateAnswer;
-    $('join-copy').onclick = () => copyCode('join-answer');
     $('volume').oninput = event => {
         $('volume-value').textContent = event.target.value + '%';
         Spicetify.Player.setVolume(Number(event.target.value) / 100);

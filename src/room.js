@@ -30,11 +30,11 @@ function hasListeners() {
     return room && [...room.links].some(ready);
 }
 
-function newRoom(host, mode) {
+function newRoom(host) {
     leave();
     const owner = {
-        host, mode, links: new Set(), timers: createTimerRegistry(), serial: 0,
-        name: prefs.name || (host ? 'Host' : 'Guest'), pending: null,
+        host, links: new Set(), timers: createTimerRegistry(), serial: 0,
+        name: prefs.name || (host ? 'Host' : 'Guest'), invite: null,
         revision: 0, queue: null, progress: null, queuedEdits: 0, queueTail: Promise.resolve(),
         queuedControls: 0, controlTail: Promise.resolve(), changingTrack: null
     };
@@ -66,18 +66,16 @@ function newRoom(host, mode) {
     return owner;
 }
 
-function newLink(mode, friend = null) {
-    if (room.pending || room.links.size >= MAX_GUESTS) return null;
+function newLink(friend, id = createSessionId()) {
     const link = {
-        owner: room, serial: ++room.serial, mode, friend,
-        id: createSessionId(), timers: createTimerRegistry(),
+        owner: room, serial: ++room.serial, friend,
+        id, timers: createTimerRegistry(),
         opened: false, approved: false, verified: !friend, recovering: false,
         profile: null, rtt: null, drift: null, samples: [], probes: new Map(),
         seq: 0, lastRx: now(), lastProbe: 0,
         recent: new Map(), windowStart: now(), messageCount: 0
     };
     room.links.add(link);
-    room.pending = link;
     return link;
 }
 
@@ -85,12 +83,9 @@ function release(link) {
     // Invalidate before close. PeerJS can emit synchronously during destroy.
     const owner = link.owner;
     if (!owner.links.delete(link)) return;
-    if (owner.pending === link) owner.pending = null;
     link.timers.clearAll();
     link.pending = null;
-    try { link.channel?.close(); } catch {}
-    try { link.peer?.destroy(); } catch {}
-    try { link.pc?.close(); } catch {}
+    try { link.connection?.close(); } finally { disposeUnusedPeer(owner, link.peer); }
 }
 
 function endRoom() {
@@ -100,6 +95,7 @@ function endRoom() {
     clearInterval(owner.heartbeat);
     clearInterval(owner.pausedPoll);
     owner.timers.clearAll();
+    stopInviting(owner);
     for (const link of owner.links) release(link);
 }
 
@@ -111,14 +107,12 @@ function leave() {
 function failLink(link, reason) {
     if (!live(link)) return;
     const owner = room;
-    const wasPending = owner.pending === link;
     release(link);
-    if (owner.host && (owner.links.size || link.opened || owner.hadGuests)) {
-        if (wasPending) clearInvite();
-        updateListeners();
+    if (owner.host) {
+        if (link.approved) updateListeners();
         renderRoom();
         $('host-note').textContent = reason;
-    } else if (!owner.host && link.opened) {
+    } else if (link.opened) {
         endRoom();
         resetPanel();
         view('session');
@@ -126,15 +120,10 @@ function failLink(link, reason) {
         $('session-reconnect').onclick = () => {
             leave();
             if (link.friend && prefs.friends.includes(link.friend)) startQuick(null, link.friend, false);
-            else if (link.mode === 'manual') view('join');
             else $('pin').focus();
         };
         $('session-reconnect').textContent = link.friend ? 'Rejoin saved friend' : 'Reconnect';
         visible('session-reconnect', true);
-    } else if (!owner.host && link.mode === 'manual') {
-        leave();
-        view('join');
-        $('join-error-text').textContent = reason;
     } else {
         leave();
         $('quick-status').textContent = reason;
@@ -223,13 +212,11 @@ function channelOpened(link) {
     if (!live(link) || link.opened) return;
     link.opened = true;
     link.timers.clearAll();
-    // Keep the data connection, but release the ID and signaling socket now.
-    link.peer?.disconnect();
-    if (room.host) clearInvite();
-    else {
+    if (room.host) {
+        if (room.invite?.friend && room.invite.peer === link.peer) closeInvites();
+    } else {
+        link.peer.disconnect();
         $('pin').value = '';
-        $('join-offer').value = '';
-        $('join-answer').textContent = '';
         view('session');
     }
     renderRoom();
@@ -261,24 +248,31 @@ function receiveProfile(link, profile) {
     link.profile = profile;
     link.timers.clear('hello');
     if (room.host) {
-        $('spotify-p2p-panel').scrollTop = 0;
+        if ($('host-approval').hidden) $('spotify-p2p-panel').scrollTop = 0;
         toast(profile.name + ' wants to join.');
     }
     renderRoom();
 }
 
-function approve() {
-    const link = room?.pending;
-    if (!room?.host || !link?.verified || !link.profile || link.recovering) return;
+function reject(link) {
+    if (!live(link) || !room.host || link.approved) return;
+    send(link, { type: 'declined' });
+    failLink(link, 'Rejected ' + link.profile.name + '.');
+}
+
+function approve(link) {
+    if (!live(link) || !room.host || link.approved || !link.verified || !link.profile || link.recovering) return;
     if (!send(link, { type: 'profile', profile: { name: room.name } }) ||
         !send(link, { type: 'approved' })) return failLink(link, 'Could not approve guest.');
     link.approved = true;
-    room.pending = null;
-    room.hadGuests = true;
+    link.request = null;
     const state = playerState();
     if (state && !room.progress) sampleProgress(state.pos, state.playing, state.uri);
     link.lastRx = now();
     $('host-note').textContent = '';
+    if (room.links.size === MAX_GUESTS && [...room.links].every(other => other.approved)) {
+        closeInvites('Session full. Invitations closed.');
+    }
     updateListeners();
     refreshQueue(link);
     syncHost(link, true);
@@ -289,7 +283,6 @@ function approvedByHost(link) {
     if (link.approved || !link.profile || !link.verified) return;
     link.approved = true;
     link.lastRx = link.lastProbe = now();
-    room.pending = null;
     probe(link);
     renderRoom();
     toast('Joined ' + link.profile.name);
@@ -309,6 +302,8 @@ function receive(link, raw) {
     if (!data) return;
     if (data.type === 'challenge' || data.type === 'proof') return void verifyFriend(link, data);
     if (data.type === 'profile') return receiveProfile(link, data.profile);
+    if (data.type === 'declined' && !link.approved) return failLink(link, 'The host declined your request.');
+    if (data.type === 'full' && !link.approved) return failLink(link, 'All guest spots are taken. Try again when a spot opens.');
     if (!link.verified) return;
     if (data.type === 'approved') return approvedByHost(link);
     if (!link.approved) return;

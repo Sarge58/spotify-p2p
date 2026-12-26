@@ -10,7 +10,7 @@
     <div class="body">
         <section id="p2p-home">
             <h2>Listen together</h2>
-            <p class="hint">PeerJS Cloud connects you, then disconnects. Playback stays peer-to-peer.</p>
+            <p class="hint">Share one code with up to six friends. You approve each person who joins.</p>
             <label for="p2p-name">Display name <span class="muted"> · Optional</span></label>
             <input id="p2p-name" type="text" maxlength="32" placeholder="Host or Guest" autocomplete="off">
             <p class="small">Shown to your group. Saved on this device.</p>
@@ -28,72 +28,38 @@
                 <p class="small">One friend hosts first. The other selects Join.</p>
                 <div id="p2p-friend-list"></div>
             </div>
-            <details id="p2p-advanced">
-                <summary>Advanced options</summary>
-                <p class="hint">Exchange long codes without PeerJS Cloud.</p>
-                <div class="row">
-                    <button id="p2p-host-btn">Host Manually</button>
-                    <button id="p2p-join-btn">Join Manually</button>
-                </div>
-            </details>
-        </section>
-        <section id="p2p-join" hidden>
-            <h2>Join manually</h2>
-            <label for="p2p-join-offer">Host's offer</label>
-            <textarea id="p2p-join-offer" placeholder="Paste the long code here…" rows="3"></textarea>
-            <button id="p2p-join-connect" class="primary">Generate Response</button>
-            <div id="p2p-join-response" hidden>
-                <p class="hint">Send this response to the host.</p>
-                <div id="p2p-join-answer" class="long-code"></div>
-                <button id="p2p-join-copy">Copy Response</button>
-            </div>
-            <p id="p2p-join-error-text" class="hint" role="status"></p>
-            <button id="p2p-join-back" class="danger">Back</button>
         </section>
         <section id="p2p-host" hidden>
             <div class="row title">
                 <h2>Your session</h2>
                 <span id="p2p-connection-label" class="status"></span>
             </div>
-            <div id="p2p-invite-box" class="invite">
+            <div id="p2p-invite-box" class="invite" hidden>
                 <div id="p2p-invite-hint" class="muted"></div>
                 <div id="p2p-invite"></div>
                 <div class="row">
                     <span class="small">Expires in <strong id="p2p-countdown" role="timer"></strong></span>
                     <button id="p2p-copy-pin" class="compact primary" disabled>Copy Code</button>
                 </div>
+                <p class="small">PeerJS Cloud stays connected while invitations are open. Playback stays direct.</p>
             </div>
-            <div id="p2p-manual-host" hidden>
-                <p class="hint">Send the offer to one friend.</p>
-                <div id="p2p-host-offer" class="long-code"></div>
-                <button id="p2p-host-copy" disabled>Copy Code</button>
-                <label for="p2p-host-answer">Friend's response</label>
-                <textarea id="p2p-host-answer" placeholder="Paste the response…" rows="3"></textarea>
-                <button id="p2p-host-accept" class="primary">Accept Answer</button>
-            </div>
+            <button id="p2p-close-invites" class="outline" hidden>Close invitations</button>
             <p id="p2p-host-note" class="hint" role="status"></p>
-            <div id="p2p-host-approval" class="invite" hidden>
-                <div class="small">Wants to join</div>
-                <strong id="p2p-request-name"></strong>
-                <p class="hint" id="p2p-request-info"></p>
-                <p class="small">Approved guests can control playback and edit your manually queued tracks.</p>
-                <div class="row">
-                    <button id="p2p-host-reject">Reject</button>
-                    <button id="p2p-host-approve" class="primary">Approve Guest</button>
-                </div>
+            <div id="p2p-host-approval" hidden>
+                <h3>Join requests <span id="p2p-request-count" class="muted"></span></h3>
+                <p class="small">Check names and request IDs with your friends. Approved guests can control playback and edit your queue.</p>
+                <div id="p2p-requests"></div>
             </div>
-            <button id="p2p-cancel-invite" class="outline" hidden>Cancel invite</button>
             <div id="p2p-host-session">
                 <div id="p2p-host-now-playing" class="track" hidden></div>
                 <div id="p2p-host-guests"></div>
                 <div class="row">
-                    <button id="p2p-host-reconnect" class="primary">Invite a friend</button>
+                    <button id="p2p-host-reconnect" class="primary">New group code</button>
                     <button id="p2p-host-sync" disabled>Sync Now</button>
                 </div>
                 <details id="p2p-more-invites">
-                    <summary>Other ways to invite</summary>
+                    <summary>Invite a saved friend</summary>
                     <div id="p2p-saved-invites"></div>
-                    <button id="p2p-alternate"></button>
                 </details>
             </div>
         </section>
