@@ -81,7 +81,9 @@ Use **New group code** to invite latecomers after a code closes, provided there 
 
 Approved guests can change the host’s playback and edit the host’s manually queued tracks. To add one song or episode, right-click it in Spotify and choose **Add to shared queue**, or paste its Spotify link or URI into the panel. Use the arrows to move a track. **Skip to next** advances the host’s native queue for the whole group.
 
-The panel shows up to 40 supported items from the host’s priority queue. It excludes local files and the rest of the host’s playlist, history and autoplay suggestions. The host can also use Spotify’s native queue. These are real queue changes and remain on the host after the session ends. Guests’ personal queues are never used as the group queue. Volume changes use the local Spotify player only.
+The panel shows up to 40 supported items from the host’s priority queue. It excludes local files and the rest of the host’s playlist, history and autoplay suggestions. The host can also use Spotify’s native queue. These are real queue changes and remain on the host after the session ends. Guests’ personal queues are never used as the group queue.
+
+Use Spotify’s own volume control. Each listener’s volume stays independent.
 
 If two people reorder at once, a move based on the old order is rejected. Retry it against the updated list. Reordering needs Spotify’s queue API and may be unavailable on some client versions.
 

@@ -68,10 +68,10 @@ test('priority queue edits use native references and never touch another listene
     assert.equal(await guest.locator('#p2p-queue-list li').count(), 3);
     assert.equal(await guest.evaluate(() => Spicetify.Platform.PlayerAPI.getQueue().queued[0].name), 'Track 99');
     assert.equal(await guest.evaluate(() => action('getVolume')), .73);
-    await guest.locator('#p2p-volume').evaluate(el => {
-        el.value = '38';
-        el.dispatchEvent(new Event('input'));
-    });
+    for (const page of [host, guest]) {
+        assert.equal(await page.locator('#p2p-volume-row, #p2p-volume').count(), 0);
+    }
+    await guest.evaluate(() => action('setVolume', .38));
     await host.click('#p2p-host-sync');
     await guest.click('#p2p-session-leave');
     assert.equal(await guest.evaluate(() => action('getVolume')), .38);

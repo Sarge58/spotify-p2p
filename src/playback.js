@@ -287,17 +287,3 @@ function manualSync() {
         send(hostLink(), { type: 'request-sync' });
     }
 }
-
-// Volume is a local UI convenience only. There is deliberately no volume
-// message, volume restoration, or volume write on join, sync, or disconnect.
-function refreshVolume() {
-    const player = Spicetify.Player;
-    let volume;
-    try { volume = player.getVolume?.(); } catch { /* No active device yet. */ }
-    const enabled = typeof player.setVolume === 'function' && Number.isFinite(volume) && volume >= 0 && volume <= 1;
-    visible('volume-row', enabled);
-    if (enabled && !$('volume').matches(':active')) {
-        $('volume').value = Math.round(volume * 100);
-        $('volume-value').textContent = $('volume').value + '%';
-    }
-}

@@ -258,10 +258,7 @@ function renderRoom() {
         $('peer-info').replaceChildren(...approved.map(peerCard));
     }
     visible('controls', !!approved.length);
-    if (approved.length) {
-        refreshVolume();
-        renderQueue();
-    }
+    if (approved.length) renderQueue();
 }
 
 function trackInfo(item) {
@@ -332,7 +329,6 @@ function togglePanel() {
     topbarButton?.element?.setAttribute('aria-expanded', String(opened));
     if (opened && !room && !$('home').hidden) void refreshSpotifyName();
     if (opened && room?.invite) tickInvite(room.invite);
-    if (opened && room) refreshVolume();
 }
 
 function createUI() {
@@ -364,10 +360,6 @@ function createUI() {
     $('copy-pin').onclick = () => copyCode('invite');
     $('host-reconnect').onclick = () => startQuick();
     $('host-sync').onclick = $('sync-btn').onclick = manualSync;
-    $('volume').oninput = event => {
-        $('volume-value').textContent = event.target.value + '%';
-        Spicetify.Player.setVolume(Number(event.target.value) / 100);
-    };
     $('skip').onclick = skipToNext;
     $('queue-form').onsubmit = event => {
         event.preventDefault();

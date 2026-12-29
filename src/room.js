@@ -53,7 +53,6 @@ function newRoom(host) {
             if (hasListeners()) syncHost();
             refreshQueue();
         }
-        if ($('spotify-p2p-panel').classList.contains('open')) refreshVolume();
     }, HEARTBEAT_INTERVAL);
     // Spicetify's onprogress only fires during playback. Sample paused seeks too.
     owner.pausedPoll = setInterval(() => {

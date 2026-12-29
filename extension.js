@@ -85,11 +85,6 @@
             <button id="p2p-session-reconnect" class="primary" hidden>Reconnect</button>
         </section>
         <section id="p2p-controls" hidden>
-            <div id="p2p-volume-row" class="row" hidden>
-                <label for="p2p-volume">My volume</label>
-                <input type="range" id="p2p-volume" min="0" max="100" step="1">
-                <span id="p2p-volume-value"></span>
-            </div>
             <div id="p2p-queue">
                 <div class="row title">
                     <h3>Shared queue <span class="muted" id="p2p-queue-count"></span></h3>
@@ -139,7 +134,7 @@
 #spotify-p2p-panel .small { font-size: 12px; margin: 5px 0 10px; }
 #spotify-p2p-panel p:empty { display: none; }
 #spotify-p2p-panel label { font-weight: 650; font-size: 13px; display: block; }
-#spotify-p2p-panel input:not([type=range]) {
+#spotify-p2p-panel input {
     width: 100%; min-width: 0; padding: 11px 12px; margin: 6px 0; display: block;
     color: white; background: #1a1a1a; border: 1px solid #555; border-radius: 7px;
     font: inherit; user-select: text;
@@ -191,9 +186,6 @@
 #spotify-p2p-panel .item > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; display: block; }
 #spotify-p2p-panel .friend { margin-top: 10px; }
 #spotify-p2p-panel .friend strong { flex: 1; overflow-wrap: anywhere; min-width: 0; }
-#p2p-volume-row { padding: 0 0 14px; border-bottom: 1px solid #333; margin-bottom: 16px; }
-#p2p-volume { flex: 1; accent-color: #1ed760; width: auto; min-width: 0; }
-#p2p-volume-value { color: #ddd; font-size: 12px; min-width: 34px; text-align: right; }
 #p2p-queue-list { list-style: none; margin: 0; padding: 0; }
 #p2p-queue-list li { border-bottom: 1px solid #303030; padding: 10px 0; }
 #p2p-toast {
@@ -1013,20 +1005,6 @@
         }
     }
 
-    // Volume is a local UI convenience only. There is deliberately no volume
-    // message, volume restoration, or volume write on join, sync, or disconnect.
-    function refreshVolume() {
-        const player = Spicetify.Player;
-        let volume;
-        try { volume = player.getVolume?.(); } catch { /* No active device yet. */ }
-        const enabled = typeof player.setVolume === 'function' && Number.isFinite(volume) && volume >= 0 && volume <= 1;
-        visible('volume-row', enabled);
-        if (enabled && !$('volume').matches(':active')) {
-            $('volume').value = Math.round(volume * 100);
-            $('volume-value').textContent = $('volume').value + '%';
-        }
-    }
-
     // src/room.js
     let room = null;
     const RECOVERY_GRACE = 15000;
@@ -1083,7 +1061,6 @@
                 if (hasListeners()) syncHost();
                 refreshQueue();
             }
-            if ($('spotify-p2p-panel').classList.contains('open')) refreshVolume();
         }, HEARTBEAT_INTERVAL);
         // Spicetify's onprogress only fires during playback. Sample paused seeks too.
         owner.pausedPoll = setInterval(() => {
@@ -1861,10 +1838,7 @@
             $('peer-info').replaceChildren(...approved.map(peerCard));
         }
         visible('controls', !!approved.length);
-        if (approved.length) {
-            refreshVolume();
-            renderQueue();
-        }
+        if (approved.length) renderQueue();
     }
 
     function trackInfo(item) {
@@ -1935,7 +1909,6 @@
         topbarButton?.element?.setAttribute('aria-expanded', String(opened));
         if (opened && !room && !$('home').hidden) void refreshSpotifyName();
         if (opened && room?.invite) tickInvite(room.invite);
-        if (opened && room) refreshVolume();
     }
 
     function createUI() {
@@ -1967,10 +1940,6 @@
         $('copy-pin').onclick = () => copyCode('invite');
         $('host-reconnect').onclick = () => startQuick();
         $('host-sync').onclick = $('sync-btn').onclick = manualSync;
-        $('volume').oninput = event => {
-            $('volume-value').textContent = event.target.value + '%';
-            Spicetify.Player.setVolume(Number(event.target.value) / 100);
-        };
         $('skip').onclick = skipToNext;
         $('queue-form').onsubmit = event => {
             event.preventDefault();
